@@ -146,6 +146,16 @@ Cada vez que cambies algo, sube el número en DOS lugares: `VERSION` en `app.py`
 - **Nota de seguridad:** esto es solo una carcasa de interfaz para probar el flujo. Las contraseñas se guardan tal cual en el navegador (no están cifradas) — no sirve todavía para datos reales de clientes; eso se resuelve cuando se conecte la base de datos y el backend valide las cuentas.
 - Hay que subir **app.py y public/index.html** juntos.
 
+### v59 — Funciona en cualquier navegador (Chrome, Edge, Firefox, Safari, celulares)
+- **Safari (Mac/iPhone) anteriores a la 16.4 no cargaban la página:** dos expresiones de texto usaban una función que esos Safari no entienden, y eso tumbaba todo el script. Se reescribieron de forma compatible (mismo resultado).
+- **Audio en Safari/iPhone:** todos los medidores de audio (micrófono, análisis de voz, ruido del entorno, calibración y voz del entrevistador) se crean con `nuevoAudioCtx()`, que usa `webkitAudioContext` si hace falta y los «despierta» al próximo toque o tecla (Safari los deja dormidos si no empezaron con un toque; antes la voz se medía en cero en iPhone).
+- **Cámara:** si el navegador rechaza las opciones de audio, se reintenta con lo básico. Los errores de cada navegador (que llegan en inglés y distintos) se traducen a mensajes claros: permiso bloqueado, sin cámara, cámara ocupada por Zoom/Teams, sin https, navegador sin soporte.
+- **Celulares:** faltaba la etiqueta `viewport`, así que en el celular la página se veía como computador achicado. Ahora usa el ancho real; el menú queda en una sola fila deslizable; el alto usa `100dvh` donde existe (la barra del navegador ya no tapa el contenido).
+- **Consentimiento:** el texto se partía en columnas (en computador y celular) porque la etiqueta era `flex`; ahora fluye como párrafo.
+- **Diagnóstico:** ya no dice «se recomienda Chrome o Edge»; reconoce Safari, Firefox, Edge, Opera, Samsung Internet y si es iPhone/iPad o Android. Solo avisa si el navegador de verdad no puede grabar.
+- Revisión automática del código con `eslint-plugin-es-x` + `eslint-plugin-compat` contra Safari 15+, iOS 15+, Firefox 115+, Chrome/Edge 100+ y Samsung 18+: sin problemas.
+- Nota: el botón 🎤 Hablar usa la transcripción del servidor (Whisper) en todos los navegadores. Solo si el servidor no la tiene configurada se usa el reconocimiento del navegador, que existe solo en Chrome/Edge; en los demás se escribe la respuesta.
+
 ### v58 — La página se conecta a la base de datos (Neon)
 - **Archivos nuevos o cambiados:** `base_datos.py` (nuevo, va junto a `app.py`), `app.py`, `public/index.html` y `requirements.txt` (agrega `psycopg[binary]`). Hay que subir **los cuatro**.
 - **Variables en Vercel:** `DATABASE_URL` (la crea sola la integración con Neon) y `JWT_SECRET` (texto largo y aleatorio). Opcionales:

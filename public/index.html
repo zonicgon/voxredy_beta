@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>VoxReady — Entrevista de práctica</title>
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
@@ -275,7 +276,9 @@
     padding: 20px;
     margin-bottom: 18px;
   }
-  .caja-consentimiento label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+  /* v59: el texto tiene partes destacadas (p. ej. los días de retención); con «flex» cada parte quedaba en su propia columna */
+  .caja-consentimiento label { display: block; position: relative; padding-left: 28px; font-size: 14px; line-height: 1.5; }
+  .caja-consentimiento label > input[type="checkbox"] { position: absolute; left: 0; top: 3px; margin: 0; }
 
   button {
     background: var(--orange);
@@ -735,6 +738,11 @@
     .grid2, .grid3 { grid-template-columns: 1fr; }
   }
   @media print { .topbar, .sidebar, #vista-cabecera { display: none !important; } }
+  @supports (height: 100dvh) {
+    body { min-height: 100dvh; }
+    .app { min-height: calc(100dvh - 58px); }
+    .sidebar { height: calc(100dvh - 58px); }
+  }
 
   /* Los títulos grandes de adentro repiten el de la cabecera: se dejan más discretos */
   #bloque-consentimiento > h1, #seccion-calibracion > h1 { font-size: 17px; font-weight: 600; }
@@ -756,6 +764,7 @@
     .app { flex-direction: column; }
     .sidebar { display: flex !important; width: auto; height: auto; position: static; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); gap: 4px; }
     .sidebar .brand, .sidebar .role { display: none; }
+    #nav-vocero, #nav-admin { display: contents; } /* v59: los ítems quedan en una sola fila deslizable */
     .navitem { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: 8px 12px; }
     .navitem.active { border-bottom-color: var(--accent); }
     .topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 12px; }
@@ -879,7 +888,7 @@
         <img src="VoxReady_logo.png" alt="VoxReady" style="height:34px;display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <span class="logo" style="display:none;">Vox<span>Ready</span></span>
       </span>
-      <p><span class="version" id="version-app">v58</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
+      <p><span class="version" id="version-app">v59</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
     </div>
     <div id="nav-vocero">
     <div class="role">Usuario final (vocero)</div>
@@ -1354,6 +1363,23 @@
   // --- Dirección de tu backend. Si usas otro puerto, cámbialo aquí. ---
   const URL_BACKEND = "/api"; // mismo dominio: funciona igual en Vercel y en local
 
+  // v59: audio igual en todos los navegadores. Safari antiguo usa «webkitAudioContext», y Safari/iPhone
+  // deja el audio «dormido» si no empezó con un toque: se registran todos y se despiertan al próximo toque.
+  const ClaseAudioCtxComun = window.AudioContext || window.webkitAudioContext;
+  const contextosAudio = [];
+  function nuevoAudioCtx() {
+    if (!ClaseAudioCtxComun) throw new Error("este navegador no tiene audio avanzado");
+    const c = new ClaseAudioCtxComun();
+    contextosAudio.push(c);
+    if (c.state !== "running") c.resume().catch(() => {});
+    return c;
+  }
+  function despertarAudio() {
+    contextosAudio.forEach((c) => { if (c.state === "suspended" || c.state === "interrupted") c.resume().catch(() => {}); });
+  }
+  ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, despertarAudio, { capture: true, passive: true }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) despertarAudio(); });
+
   // ================================================================
   // v56: CAPA DE DATOS — maqueta de la base de datos
   // Las tablas son las del diseño de la base: organization, app_user (contraseña cifrada + rol), scenario y
@@ -1587,7 +1613,7 @@
       if (!v.lineas_rojas.length) throw error("Agrega al menos una línea roja.");
       if (v.mensajes_clave.length > LIMITES.maxItems || v.lineas_rojas.length > LIMITES.maxItems) throw error(`Máximo ${LIMITES.maxItems} mensajes clave y ${LIMITES.maxItems} líneas rojas.`);
       if (v.dossier.length > LIMITES.maxDossier) throw error(`Máximo ${LIMITES.maxDossier} datos del periodista.`);
-      if (!v.resumen) v.resumen = limpiar(v.contexto.split(/(?<=[.!?])\s+/).slice(0, 2).join(" "), 160) + " Entrevista de 8 preguntas.";
+      if (!v.resumen) v.resumen = limpiar(v.contexto.replace(/([.!?])\s+/g, "$1\n").split("\n").slice(0, 2).join(" "), 160) + " Entrevista de 8 preguntas.";
       return v;
     }
     async function guardarEscenario(d) {
@@ -2207,10 +2233,20 @@
     try {
       // getUserMedia es la función del navegador que pide cámara y micrófono.
       // Esto reemplaza lo que antes hacíamos por separado en Python.
-      const flujo = await navigator.mediaDevices.getUserMedia({
-        video: true,
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-      });
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+        throw Object.assign(new Error(""), { name: window.isSecureContext ? "SinSoporte" : "SinHttps" });
+      }
+      let flujo;
+      try {
+        flujo = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+        });
+      } catch (e) {
+        // v59: algunos navegadores rechazan las opciones de audio: se reintenta con lo básico
+        if (e && (e.name === "OverconstrainedError" || e.name === "TypeError")) flujo = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        else throw e;
+      }
 
       // Mostramos el video en vivo, para que la persona vea que la cámara funciona.
       contenedorVideo.style.display = "block";
@@ -2225,7 +2261,7 @@
 
       // Medidor de audio: usamos la Web Audio API para leer el volumen del
       // micrófono en tiempo real y mostrarlo como una barra que se mueve.
-      const contextoAudio = new AudioContext();
+      const contextoAudio = nuevoAudioCtx();
       const fuente = contextoAudio.createMediaStreamSource(flujo);
       const analizador = contextoAudio.createAnalyser();
       analizador.fftSize = 512;
@@ -2262,10 +2298,29 @@
     } catch (error) {
       // Esto se dispara si la persona rechaza el permiso, o si no hay
       // cámara/micrófono disponible en el equipo.
-      mensajeEstado.textContent = "No se pudo acceder a la cámara/micrófono: " + error.message;
+      mensajeEstado.textContent = mensajeErrorCamara(error);
       mensajeEstado.className = "estado error";
     }
   });
+
+  // v59: cada navegador describe el error a su manera (y en inglés): aquí se traduce a algo claro
+  function mensajeErrorCamara(error) {
+    const n = (error && error.name) || "";
+    const m = {
+      NotAllowedError: "Bloqueaste el permiso de cámara o micrófono. Haz clic en el candado (o en «aA» en el iPhone) junto a la dirección, permite cámara y micrófono, y recarga la página.",
+      PermissionDeniedError: "Bloqueaste el permiso de cámara o micrófono. Permítelos en la configuración del sitio y recarga la página.",
+      SecurityError: "El navegador no deja usar la cámara aquí. Abre la página con el link https.",
+      NotFoundError: "No encontramos cámara o micrófono en este equipo. Conecta uno y vuelve a intentarlo.",
+      DevicesNotFoundError: "No encontramos cámara o micrófono en este equipo. Conecta uno y vuelve a intentarlo.",
+      NotReadableError: "La cámara o el micrófono están ocupados por otro programa (Zoom, Teams, Meet…). Ciérralo y vuelve a intentarlo.",
+      TrackStartError: "La cámara o el micrófono están ocupados por otro programa. Ciérralo y vuelve a intentarlo.",
+      AbortError: "El navegador interrumpió el acceso a la cámara. Vuelve a intentarlo.",
+      OverconstrainedError: "Tu cámara no permite la configuración pedida. Prueba con otra cámara.",
+      SinHttps: "La cámara solo funciona si abres la página con el link https.",
+      SinSoporte: "Este navegador no permite usar la cámara. Actualízalo o usa Chrome, Edge, Firefox o Safari al día.",
+    };
+    return "No se pudo acceder a la cámara/micrófono: " + (m[n] || (error && error.message) || "error desconocido.");
+  }
 
   // --- Lógica de la entrevista: habla con el backend en /entrevistar ---
 
@@ -2418,7 +2473,7 @@
     frases.forEach((f) => {
       if (f.length <= 220) { salida.push(f); return; }
       let actual = "";
-      f.split(/(?<=[,;:])\s+/).forEach((parte) => {
+      f.replace(/([,;:])\s+/g, "$1\n").split("\n").forEach((parte) => {
         if ((actual + " " + parte).trim().length > 220 && actual) { salida.push(actual.trim()); actual = parte; }
         else actual = (actual + " " + parte).trim();
       });
@@ -2523,7 +2578,7 @@
   function asegurarCtxVozEntrev() {
     if (!tieneVozReal) return null;
     try {
-      if (!ctxVozEntrev) ctxVozEntrev = new ClaseAudioCtx();
+      if (!ctxVozEntrev) ctxVozEntrev = nuevoAudioCtx();
       if (ctxVozEntrev.state === "suspended") ctxVozEntrev.resume().catch(() => {});
     } catch (e) { ctxVozEntrev = null; }
     return ctxVozEntrev;
@@ -2976,8 +3031,7 @@
       if (!flujoMedios) throw new Error("no hay stream de micrófono");
       const pistas = flujoMedios.getAudioTracks();
       if (pistas.length === 0) throw new Error("el stream no tiene pista de audio");
-      vozCtx = new AudioContext();
-      if (vozCtx.state === "suspended") vozCtx.resume();
+      vozCtx = nuevoAudioCtx();
       const fuente = vozCtx.createMediaStreamSource(new MediaStream(pistas));
       vozAnalizador = vozCtx.createAnalyser();
       vozAnalizador.fftSize = 2048;
@@ -4802,7 +4856,7 @@
     const pistas = flujoMedios.getAudioTracks();
     if (!pistas.length) return;
     try {
-      ctxEntorno = new AudioContext();
+      ctxEntorno = nuevoAudioCtx();
       analizadorEntorno = ctxEntorno.createAnalyser();
       analizadorEntorno.fftSize = 2048;
       ctxEntorno.createMediaStreamSource(new MediaStream(pistas)).connect(analizadorEntorno);
@@ -5000,8 +5054,7 @@
       let ctx = null, an = null, buf = null;
       if (conVoz && flujoMedios && flujoMedios.getAudioTracks().length) {
         try {
-          ctx = new AudioContext();
-          if (ctx.state === "suspended") ctx.resume().catch(() => {});
+          ctx = nuevoAudioCtx();
           an = ctx.createAnalyser();
           an.fftSize = 2048;
           ctx.createMediaStreamSource(new MediaStream(flujoMedios.getAudioTracks())).connect(an);
@@ -5789,7 +5842,7 @@
   document.getElementById("boton-nueva").addEventListener("click", () => reiniciarEntrevista(false));
 
   // ---------- Versión (cámbiala aquí y en app.py cada vez que subas cambios) ----------
-  const VERSION_APP = "58";
+  const VERSION_APP = "59";
   (async function mostrarVersion() {
     const el = document.getElementById("version-app");
     el.textContent = "v" + VERSION_APP;
@@ -5898,11 +5951,13 @@
 
   function nombreNavegador() {
     const ua = navigator.userAgent;
-    if (/Edg\//.test(ua)) return "Edge";
-    if (/OPR\//.test(ua)) return "Opera";
-    if (/Chrome\//.test(ua)) return "Chrome";
-    if (/Firefox\//.test(ua)) return "Firefox";
-    if (/Safari\//.test(ua)) return "Safari";
+    const movil = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? " (iPhone/iPad)" : /Android/.test(ua) ? " (Android)" : "";
+    if (/Edg(e|A|iOS)?\//.test(ua)) return "Edge" + movil;
+    if (/OPR\/|Opera/.test(ua)) return "Opera" + movil;
+    if (/SamsungBrowser\//.test(ua)) return "Samsung Internet" + movil;
+    if (/Firefox\/|FxiOS\//.test(ua)) return "Firefox" + movil;
+    if (/Chrome\/|CriOS\//.test(ua)) return "Chrome" + movil;
+    if (/Safari\//.test(ua)) return "Safari" + movil;
     return "desconocido";
   }
 
@@ -5918,13 +5973,12 @@
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) problemas.push("este navegador no permite usar cámara/micrófono");
       if (typeof WebAssembly === "undefined") avisos.push("sin WebAssembly (el análisis facial no funcionará)");
       if (!(window.AudioContext || window.webkitAudioContext)) avisos.push("sin audio avanzado (no se medirá tu voz)");
-      if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) avisos.push("sin reconocimiento de voz (el botón Hablar no funcionará)");
-      if (!/Chrome|Edge/.test(nombreNavegador())) avisos.push("se recomienda Chrome o Edge");
+      if (typeof window.MediaRecorder !== "function" && !(window.SpeechRecognition || window.webkitSpeechRecognition)) avisos.push("no puede grabar audio (el botón Hablar no funcionará; puedes escribir)");
       const detalle = `${nav} · ${navigator.onLine ? "con internet" : "SIN internet"}`;
       if (!navigator.onLine) problemas.push("el navegador indica que no tienes internet");
       agregar("Tu navegador", problemas.length ? "mal" : avisos.length ? "aviso" : "ok",
         detalle + (problemas.length || avisos.length ? " · " + [...problemas, ...avisos].join("; ") : ""),
-        problemas.length ? "Abre la página con el link https en Chrome o Edge y revisa tu conexión." : avisos.length ? "Usa Chrome o Edge en un computador para tener todas las funciones." : "");
+        problemas.length ? "Abre la página con el link https y revisa tu conexión." : avisos.length ? "Actualiza el navegador para tener todas las funciones." : "");
     }
 
     // 2) Cámara y micrófono
@@ -6172,7 +6226,7 @@
     // 9) Voz del navegador (respaldo, v41)
     {
       if (!tieneSintesis) {
-        agregar("Voz del navegador (respaldo)", "aviso", "Este navegador no puede leer en voz alta", "Las preguntas se muestran solo escritas. Usa Chrome o Edge para escucharlas.");
+        agregar("Voz del navegador (respaldo)", "aviso", "Este navegador no puede leer en voz alta", "Las preguntas se muestran solo escritas (la voz realista del servidor sigue funcionando si está configurada).");
       } else {
         const v = vozElegida || elegirVozEntrevistador();
         const estado = vozEntrevActiva ? "activada" : "desactivada por ti";
