@@ -753,13 +753,69 @@
   .progreso-preguntas .meter i { display: block; height: 100%; width: 0; background: var(--accent2); transition: width .3s; }
   @media (max-width: 900px) {
     .grid4 { grid-template-columns: 1fr 1fr; }
-    body.en-entrevista.con-camara #escenario { grid-template-columns: 1fr 1fr; }
+    body.en-entrevista.con-camara #escenario { grid-template-columns: 1fr 1fr; grid-template-areas: "cam entrev" "main main"; }
+    body.en-entrevista.con-camara .tag-tu { display: block; }
     .entrev-avatar { width: 60px; height: 60px; font-size: 22px; margin-bottom: 6px; }
     .entrev-nombre { font-size: 14px; } .entrev-medio { font-size: 11px; } .entrev-estado { margin-top: 8px; }
   }
   @media (max-width: 560px) {
     #panel-entrevistador { padding: 10px; } #panel-entrevistador > .estado { display: none; }
     .entrev-medio, .tag-video:not(.tag-vivo) { display: none; }
+  }
+  /* ================= v62: sesión de práctica en una sola pantalla =================
+     Izquierda: tu cámara arriba y el periodista abajo (un poco más chicos).
+     Derecha: la pregunta, la respuesta (≈ 4 líneas) con sus botones y la conversación. Todo visible sin bajar. */
+  .tag-tu, .chips-camara { display: none; }
+  body:not(.en-entrevista) #boton-finalizar { display: none; }
+  #boton-finalizar { background: var(--panel, #fff); color: var(--ink); border: 1px solid var(--line); padding: 11px 18px; font-size: 15px; line-height: normal; min-height: 0; } /* mismo alto que Hablar y Responder */
+  #boton-finalizar:disabled { opacity: .5; }
+  .chips-camara { position: absolute; left: 10px; bottom: 10px; gap: 6px; flex-wrap: wrap; z-index: 3; }
+  .chip-cam { font-size: 11.5px; background: rgba(10,25,40,.78); color: #fff; padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip-cam i { width: 8px; height: 8px; border-radius: 50%; background: #9aa5b1; }
+  .chip-cam.ok i { background: #3fbf7f; } .chip-cam.aviso i { background: #e6b54a; } .chip-cam.mal i { background: #e5484d; }
+  @media (min-width: 961px) {
+    body.en-entrevista.con-camara #escenario {
+      /* el ancho de los videos se ajusta a la altura de la pantalla para que los dos quepan (máx. 480 px) */
+      grid-template-columns: min(480px, calc(66vh - 140px)) minmax(0, 1fr);
+      grid-template-areas: "cam main" "entrev main";
+      grid-template-rows: auto 1fr;
+      gap: 14px 18px;
+      align-items: start;
+    }
+    body.en-entrevista.con-camara #columna-camara, body.en-entrevista.con-camara #panel-entrevistador { padding: 8px; position: relative; top: auto; }
+    body.en-entrevista.con-camara[data-vista="practica"] main { padding-bottom: 16px; }
+    body.en-entrevista.con-camara #columna-camara #estado-facial,
+    body.en-entrevista.con-camara #columna-camara .medidores,
+    body.en-entrevista.con-camara #panel-entrevistador > .estado { display: none; }
+    body.en-entrevista.con-camara #contenedor-video, body.en-entrevista.con-camara .entrev-video { aspect-ratio: 4 / 3; }
+    body.en-entrevista.con-camara #video-vista { width: 100%; height: 100%; object-fit: cover; }
+    body.en-entrevista.con-camara #canvas-caras { object-fit: cover; } /* mismo recorte que el video: los puntos de la cara siguen calzando */
+    body.en-entrevista.con-camara #columna-camara .fila-botones { position: absolute; right: 18px; top: 46px; margin: 0; z-index: 4; } /* bajo «En vivo», sin tapar los chips */
+    body.en-entrevista.con-camara #boton-recalibrar { padding: 5px 10px !important; font-size: 11.5px !important; opacity: .9; }
+    body.en-entrevista.con-camara .tag-tu, body.en-entrevista.con-camara .chips-camara { display: flex; }
+    body.en-entrevista.con-camara .tag-tu { display: block; }
+    body.en-entrevista.con-camara .entrev-avatar { width: 72px; height: 72px; font-size: 26px; margin-bottom: 8px; }
+    /* Columna derecha: pregunta → respuesta → botones → conversación; el escenario y la voz quedan compactos */
+    body.en-entrevista.con-camara #columna-principal { padding: 14px 18px; display: flex; flex-direction: column;
+      height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 520px; }
+    body.en-entrevista.con-camara #seccion-entrevista { display: flex !important; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+    body.en-entrevista.con-camara #seccion-entrevista > * { margin-top: 0; margin-bottom: 0; }
+    body.en-entrevista.con-camara #fila-voz-entrev { order: 0; }
+    body.en-entrevista.con-camara #fila-voz-entrev .legend { display: none; }
+    body.en-entrevista.con-camara #fila-voz-entrev button { padding: 5px 10px; font-size: 12px; }
+    body.en-entrevista.con-camara #bloque-pregunta { order: 1; }
+    body.en-entrevista.con-camara #pregunta-actual { margin-bottom: 8px; padding: 14px 18px; font-size: 17px; min-height: 0; }
+    body.en-entrevista.con-camara .progreso-preguntas { margin: 0; }
+    body.en-entrevista.con-camara .progreso-preguntas .meter { max-width: none; }
+    body.en-entrevista.con-camara #barra-carga { order: 2; }
+    body.en-entrevista.con-camara #campo-respuesta { order: 3; min-height: 0; height: 110px; max-height: 220px; resize: none; }
+    body.en-entrevista.con-camara #seccion-entrevista > .fila-botones { order: 4; }
+    body.en-entrevista.con-camara #historial-conversacion { order: 5; flex: 1; min-height: 90px; max-height: none; overflow-y: auto; margin: 0;
+      border-top: 1px solid var(--line); padding-top: 8px; }
+    body.en-entrevista.con-camara #briefing-tema { order: 6; }
+    body.en-entrevista.con-camara #boton-finalizar { margin-left: auto; }
+    body.en-entrevista.con-camara[data-vista="practica"] #vc-crumbs,
+    body.en-entrevista.con-camara[data-vista="practica"] #vc-sub { display: none; }
   }
   table.wf { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.wf th, table.wf td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; color: var(--ink); }
@@ -957,7 +1013,7 @@
         <img src="VoxReady_logo.png" alt="VoxReady" style="height:34px;display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <span class="logo" style="display:none;">Vox<span>Ready</span></span>
       </span>
-      <p><span class="version" id="version-app">v61</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
+      <p><span class="version" id="version-app">v62</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
     </div>
     <div id="nav-vocero">
     <div class="role">Usuario final (vocero)</div>
@@ -1329,7 +1385,6 @@
       </div>
       </div>
       <p class="estado">Las preguntas se leen en voz alta y aparecen abajo como subtítulo.</p>
-      <button type="button" class="btn" id="boton-finalizar" disabled>⏹ Finalizar entrevista</button>
     </aside>
 
     <!-- Columna izquierda: cámara (aparece al conceder el permiso) -->
@@ -1337,6 +1392,13 @@
       <div id="contenedor-video">
         <video id="video-vista" autoplay muted playsinline></video>
         <span class="tag-video tag-vivo" id="tag-vivo"><i></i> En vivo <span id="reloj-vivo">00:00</span></span>
+        <span class="tag-video tag-tu">Tú</span>
+        <!-- v62: durante la entrevista, rostro / micrófono / luz como chips sobre la cámara (en vez de las barras) -->
+        <div class="chips-camara" id="chips-camara" aria-live="off">
+          <span class="chip-cam" id="chip-rostro" title="Detección de tu rostro"><i></i>Rostro</span>
+          <span class="chip-cam" id="chip-mic" title="Micrófono"><i></i>Micrófono</span>
+          <span class="chip-cam" id="chip-luz" title="Iluminación"><i></i>Luz</span>
+        </div>
         <canvas id="canvas-caras"></canvas>
         <!-- v48: guía de encuadre (óvalo para la cara y línea de hombros), solo durante la calibración -->
         <svg id="guia-encuadre" viewBox="0 0 100 75" preserveAspectRatio="none" aria-hidden="true">
@@ -1448,9 +1510,11 @@
             <div class="brief-col no"><div class="label">Líneas rojas (nunca decir)</div><ul id="brief-lineas"></ul></div>
           </div>
         </details>
-        <div class="label subtitulo-vivo">Pregunta actual (subtítulo en vivo)</div>
-        <div id="pregunta-actual">Presiona "Comenzar entrevista" para empezar.</div>
-        <div class="progreso-preguntas" id="progreso-preguntas"><div class="meter"><i id="progreso-preguntas-barra"></i></div><span id="progreso-preguntas-txt"></span></div>
+        <div class="bloque-pregunta" id="bloque-pregunta">
+          <div class="label subtitulo-vivo">Pregunta actual (subtítulo en vivo)</div>
+          <div id="pregunta-actual">Presiona "Comenzar entrevista" para empezar.</div>
+          <div class="progreso-preguntas" id="progreso-preguntas"><div class="meter"><i id="progreso-preguntas-barra"></i></div><span id="progreso-preguntas-txt"></span></div>
+        </div>
         <div id="barra-carga" class="barra-carga"></div>
         <textarea id="campo-respuesta" placeholder="Escribe aquí tu respuesta, o usa el micrófono..."></textarea>
         <div class="fila-botones">
@@ -1458,6 +1522,7 @@
           <button id="boton-hablar" type="button" style="display:none; background: var(--navy);">🎤 Hablar</button>
           <button id="boton-saltar-lectura" type="button" style="display:none; background: var(--navy);">⏭ Saltar lectura</button>
           <button id="boton-repetir-pregunta" type="button" style="display:none; background: var(--navy);">🔁 Repetir pregunta</button>
+          <button type="button" class="btn" id="boton-finalizar" disabled>⏹ Finalizar entrevista</button>
           <button id="boton-responder" style="display:none;">Responder</button>
           <button id="boton-evaluar" type="button" style="display:none; background: var(--navy);">Ver mi evaluación completa</button>
         </div>
@@ -3889,6 +3954,7 @@
       .then((id) => { if (sidCrear === idSesion) { sesionBDId = id; guardarAvanceBD(); } else BD.marcarIncompleta(id); })
       .catch((e) => console.warn("No se pudo crear la entrevista en la base:", e));
     document.body.classList.add("en-entrevista");
+    if (window.innerWidth > 960) { const bt = document.getElementById("briefing-tema"); if (bt) bt.open = false; } // v62: el escenario queda plegado abajo (se puede abrir)
     iniciarRelojVivo();
     pintarBriefing();
     document.getElementById("briefing-tema").open = false;
@@ -6464,7 +6530,7 @@
   document.getElementById("boton-nueva").addEventListener("click", () => reiniciarEntrevista(false));
 
   // ---------- Versión (cámbiala aquí y en app.py cada vez que subas cambios) ----------
-  const VERSION_APP = "61";
+  const VERSION_APP = "62";
   (async function mostrarVersion() {
     const el = document.getElementById("version-app");
     el.textContent = "v" + VERSION_APP;
@@ -7800,6 +7866,33 @@
     if (!confirm("¿Volver a los pesos y reglas por defecto? Queda como una versión nueva de la rúbrica.")) return;
     conBoton(ev.currentTarget, async () => { try { pintarRubrica(await BD.rubricaPorDefecto()); } catch (e) { document.getElementById("rub-aviso").textContent = e.message; } });
   });
+
+  // ---- v62: chips de estado sobre la cámara (copian lo que ya miden el rostro, el micrófono y la luz)
+  function claseDeEstado(el) { return el.classList.contains("ok") ? "ok" : el.classList.contains("mal") ? "mal" : el.classList.contains("aviso") ? "aviso" : ""; }
+  function pintarChipsCamara() {
+    if (!document.body.classList.contains("en-entrevista")) return;
+    const ef = document.getElementById("estado-facial");
+    const t = ef.textContent || "";
+    const rostro = /^Rostro detectado/.test(t) ? "ok" : /No se detecta/.test(t) ? "mal" : /Error|No se pudo/.test(t) ? "mal" : "aviso";
+    const chips = [["chip-rostro", rostro, /^Rostro detectado/.test(t) ? "Rostro" : rostro === "mal" ? "Sin rostro" : "Rostro…"],
+                   ["chip-mic", claseDeEstado(document.getElementById("estado-mic")), "Micrófono"],
+                   ["chip-luz", claseDeEstado(document.getElementById("estado-luz")), "Luz"]];
+    chips.forEach(([id, clase, txt]) => {
+      const c = document.getElementById(id);
+      c.className = "chip-cam " + clase;
+      c.lastChild.textContent = txt;
+      c.title = id === "chip-rostro" ? t : (document.getElementById(id === "chip-mic" ? "estado-mic" : "estado-luz").textContent || "");
+    });
+  }
+  setInterval(pintarChipsCamara, 500);
+  // la caja de respuesta mide ~4 líneas y crece con el texto hasta ~8; después aparece la barra
+  function ajustarCajaRespuesta() {
+    if (!document.body.classList.contains("en-entrevista") || window.innerWidth <= 960) { campoRespuesta.style.height = ""; return; }
+    campoRespuesta.style.height = "110px";
+    campoRespuesta.style.height = Math.min(220, Math.max(110, campoRespuesta.scrollHeight + 2)) + "px";
+  }
+  campoRespuesta.addEventListener("input", ajustarCajaRespuesta);
+  setInterval(() => { if (document.activeElement !== campoRespuesta) ajustarCajaRespuesta(); }, 700); // también cuando el micrófono escribe
 
   // ---- Finalizar entrevista (sesión 50/50)
   const MIN_RESPUESTAS_EVALUAR = 2;

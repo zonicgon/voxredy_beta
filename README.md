@@ -146,6 +146,15 @@ Cada vez que cambies algo, sube el número en DOS lugares: `VERSION` en `app.py`
 - **Nota de seguridad:** esto es solo una carcasa de interfaz para probar el flujo. Las contraseñas se guardan tal cual en el navegador (no están cifradas) — no sirve todavía para datos reales de clientes; eso se resuelve cuando se conecte la base de datos y el backend valide las cuentas.
 - Hay que subir **app.py y public/index.html** juntos.
 
+### v62 — Sesión de práctica en una sola pantalla
+Antes había que bajar para responder. Ahora, durante la entrevista (en computador):
+- **Izquierda:** tu cámara **arriba** y el periodista **abajo**. El ancho se ajusta a la altura de la pantalla para que los dos quepan (máximo 480 px; antes eran dos cuadros de 50 %).
+- **Rostro, micrófono y luz** pasan a ser **chips de colores sobre tu cámara** (verde / amarillo / rojo) en vez de barras; «Recalibrar cara neutra» queda chico sobre el video.
+- **Derecha:** la pregunta (subtítulo) con la barra «N de 8», la **caja de respuesta de ~4 líneas** (crece con el texto hasta ~8 y después aparece una barra), los botones **Hablar · Repetir · Finalizar · Responder** en una fila, y la **conversación**, que ocupa el resto y muestra siempre lo último.
+- El escenario (mensajes clave y líneas rojas) queda plegado abajo y se abre con un clic.
+- Probado en 1920 × 890 y en un laptop de 1366 × 657: la página completa cabe en la pantalla, sin bajar. En celular se mantiene apilado (las dos cámaras arriba y la respuesta abajo).
+- El dibujo de la cara se recorta igual que el video, así que sigue calzando.
+
 ### v61 — Organizaciones, configurador maestro, webhooks, microlecciones, Docker y «Finalizar entrevista»
 **⚠ Antes de subir esta versión a Vercel:** en Neon → SQL Editor, pega `base_de_datos/migracion_v2_2.sql` y presiona **Run**. No borra nada (solo agrega columnas y 2 tablas) y se puede correr dos veces. Debe mostrar `13` tablas y `Organización demo: VOXDEMO`. Si te lo saltas, el Diagnóstico lo avisa en la fila «Base de datos».
 
