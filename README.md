@@ -146,6 +146,54 @@ Cada vez que cambies algo, sube el número en DOS lugares: `VERSION` en `app.py`
 - **Nota de seguridad:** esto es solo una carcasa de interfaz para probar el flujo. Las contraseñas se guardan tal cual en el navegador (no están cifradas) — no sirve todavía para datos reales de clientes; eso se resuelve cuando se conecte la base de datos y el backend valide las cuentas.
 - Hay que subir **app.py y public/index.html** juntos.
 
+### v61 — Organizaciones, configurador maestro, webhooks, microlecciones, Docker y «Finalizar entrevista»
+**⚠ Antes de subir esta versión a Vercel:** en Neon → SQL Editor, pega `base_de_datos/migracion_v2_2.sql` y presiona **Run**. No borra nada (solo agrega columnas y 2 tablas) y se puede correr dos veces. Debe mostrar `13` tablas y `Organización demo: VOXDEMO`. Si te lo saltas, el Diagnóstico lo avisa en la fila «Base de datos».
+
+- **RNF-07 · Organizaciones separadas.** Cada organización tiene un **código de invitación**. Para crear su cuenta, el vocero escribe ese código y queda en esa organización (la demo usa `VOXDEMO`). El admin ve su código en el Panel, lo copia y puede generar otro (el viejo deja de servir). Probado: un vocero de otra organización no ve sus temas, no puede practicar sus temas propios ni tocar sus entrevistas; cada admin ve solo sus voceros y sus envíos; la retención de una no cambia la de otra. Una organización **suspendida** no puede entrar (sin borrar datos). Tope opcional de voceros por organización.
+- **Configurador maestro (rol `master_config`, demo Valentina Soto):**
+  - **m1 · Organizaciones:** crea una organización con su primer admin (contraseña temporal que se muestra **una sola vez**), los 3 temas de ejemplo y su código; lista uso por organización (voceros, entrevistas, última actividad); suspende o reactiva; genera otro código.
+  - **m2 · Rúbrica y microlecciones:** pesos de la nota global (se ajustan para sumar 100 %), freno por Coherencia, umbral de «área a trabajar», % de revisión al azar y margen «en el límite». Cada cambio crea una versión nueva (`app-61/r1`, `r2`…) que queda guardada en cada informe (RNF-09). También registra **quién validó cada microlección**.
+  - **m3 · Revisión humana** (de la v60).
+- **RF-12 · Webhooks.** El admin (pantalla «Integraciones») pone una URL https. VoxReady hace un POST JSON en `analisis.completado` (terminó el informe) e `informe.revisado` (una persona corrigió notas), más «Enviar prueba». Va firmado con `X-VoxReady-Firma: t=…,v1=HMAC-SHA256(secreto, "t.cuerpo")`. No incluye la transcripción ni los comentarios. Si el sistema externo falla o tarda más de 4 s, la entrevista se guarda igual y el envío queda registrado como fallido. Seguridad: solo https, sin seguir redirecciones y sin direcciones internas (localhost, redes privadas, 169.254.169.254) para evitar SSRF. El registro de envíos se borra a los 30 días.
+- **RF-09 · Microlecciones reales.** Hay 4 microlecciones, una por área:
+  - Coherencia: «Tu mensaje en 27 palabras».
+  - Empatía: «Primero las personas, después los datos».
+  - Tono de voz: «Ritmo, pausas y firmeza».
+  - Expresión: «Que tu cara diga lo mismo que tus palabras».
+
+  Cada una tiene objetivo, por qué importa, técnica paso a paso, un ejemplo «así no / mejor», un ejercicio de 5 minutos, un checklist y fuentes con enlace (CDC CERC, plantillas de V. Covello, AAAS). Los ejemplos respetan las líneas rojas de los temas. Aparecen en Inicio (primero la de tu área más débil), en «Áreas a trabajar» del informe y en Mi progreso. Se muestran como **«pendiente de validación experta»** hasta que el configurador maestro registra quién las validó: **ese paso lo tiene que hacer una persona experta de verdad**.
+- **RNF-13 · Docker.** Archivos nuevos: `Dockerfile` (python 3.12-slim, usuario sin privilegios, healthcheck), `docker-compose.yml` (la app + PostgreSQL 16 con el esquema y los temas ya cargados), `.env.example` y `.dockerignore`. Uso: `cp .env.example .env` → completar `JWT_SECRET` y una clave de IA → `docker compose up --build` → http://localhost:8000.
+- **«Finalizar entrevista»** en la sesión 50/50. Termina antes de la pregunta 8: la respuesta que estabas escribiendo también cuenta y el periodista hace su cierre. El informe avisa «se evaluaron N de 8 respuestas». Con menos de 2 respuestas no se evalúa: queda como incompleta.
+- **Recuperar contraseña por correo:** el envío por Resend ahora manda texto y HTML, y si Resend rechaza el correo deja el motivo en los logs de Vercel. Probado con un Resend simulado: el correo sale con el código, el código malo se rechaza y el bueno cambia la contraseña. Para activarlo de verdad, ver «Activar el correo (Resend)» más abajo.
+- **Corrección:** cerrar dos veces el audio dejaba un error en la consola; ahora se cierra una sola vez.
+
+#### Activar el correo de recuperación (Resend)
+1. Crea una cuenta gratis en https://resend.com (100 correos al día).
+2. **Domains → Add Domain:** agrega un dominio tuyo y copia en tu proveedor de dominio los registros DNS que te muestra; espera a que diga «Verified». Sin dominio propio solo puedes probar enviándote a ti mismo con `onboarding@resend.dev`.
+3. **API Keys → Create API Key** (permiso «Sending access»). Cópiala: empieza con `re_` y solo se muestra una vez.
+4. En Vercel → tu proyecto → **Settings → Environment Variables**, agrega:
+   - `RESEND_API_KEY` = la clave de Resend.
+   - `CORREO_REMITENTE` = `VoxReady <no-responder@tu-dominio.cl>`, que debe ser del dominio verificado.
+5. **Deployments → Redeploy.**
+6. Prueba «¿Olvidaste tu contraseña?». Si no llega, mira **Logs** en Vercel: aparece «Resend rechazó el correo» con el motivo.
+
+### v60 — Revisión humana de informes (RF-10 / RNF-08) y periodista sin nombre ni medio
+**Periodista:** ya no se presenta como «Andrés Molina, de Panorama Regional»: dice solo que es periodista y tiene prohibido inventar un nombre o un medio. La tarjeta del entrevistador dice «Periodista · Entrevista en vivo». Si algún día se quiere un nombre o un medio (ficticios), se ponen las variables `PERIODISTA_NOMBRE` y/o `PERIODISTA_MEDIO` en Vercel.
+
+**Revisión humana** (usa las tablas `labeling_case` y `labeling_correction` que ya estaban en Neon: **no hay que correr SQL nuevo**):
+- **Quién revisa:** un rol nuevo, **Revisor VoxReady** (`master_config`, el configurador maestro de la maqueta, pantalla m3). No es el admin del cliente: así el admin sigue sin ver las notas de cada vocero. Cuenta demo: Valentina Soto (`valentina.soto@voxready.demo`, contraseña `voxready`), sin organización (el esquema lo exige).
+- **Qué casos llegan** (lo decide el código al guardar cada informe, no la IA):
+  1. **Baja confianza:** un área sin datos o medida en malas condiciones (calibración, luz o ruido), o sin evaluación de lo que dijo. Además se marca `report.low_confidence = true`.
+  2. **En el límite:** la nota global quedó a ±0,15 de un límite de nivel (2,5 o 3,5).
+  3. **Muestra al azar:** 10 % de los informes normales (control de calidad). Se cambia con la variable `REVISION_MUESTRA` (0 a 1).
+- **Cola (m3):** pendientes primero (baja confianza → en el límite → al azar), con cifras, filtros Pendientes / Revisados / Todos y un contador en el menú. El vocero aparece con un **seudónimo** («Vocero E3BA») y su organización: para revisar no hace falta saber quién es.
+- **Pantalla del caso:** la entrevista completa (o el aviso si la organización guarda «solo notas»), el motivo, y por cada área la nota y el comentario de la IA con un control para corregirla. Si cambias una nota hay que explicar por qué (el vocero lo lee). Botones «Confirmar las notas de la IA» y «Guardar corrección».
+- **Al corregir:** cada área revisada queda en `labeling_correction` (nota IA → nota corregida, comentario, quién) y el caso pasa a `resolved`. Si cambió alguna nota se crea una **versión nueva del informe** (`ai_provider = 'revision_humana'`), con la nota global recalculada con la misma fórmula (pesos y freno por Coherencia) y las áreas a trabajar al día. El informe de la IA queda guardado (`is_current = false`).
+- **El vocero** ve «🔎 en revisión» o «✎ corregida por una persona» en Mis entrevistas, y en su informe qué nota cambió, de cuánto a cuánto y por qué.
+- **Consentimiento:** ahora avisa que una persona puede revisar la evaluación sin ver el nombre (versión `2026-11-v60`).
+- Rutas nuevas: `GET /api/revision?estado=pendiente|revisado|todos`, `GET /api/revision/{id}`, `POST /api/revision/{id}` (solo `master_config`; vocero y admin reciben 403). La maqueta del navegador tiene lo mismo con las mismas reglas.
+- Pruebas: 21 de API contra PostgreSQL y el flujo completo en el navegador (vocero → revisora → vocero) en modo base de datos y en modo maqueta, más todas las regresiones.
+
 ### v59 — Funciona en cualquier navegador (Chrome, Edge, Firefox, Safari, celulares)
 - **Safari (Mac/iPhone) anteriores a la 16.4 no cargaban la página:** dos expresiones de texto usaban una función que esos Safari no entienden, y eso tumbaba todo el script. Se reescribieron de forma compatible (mismo resultado).
 - **Audio en Safari/iPhone:** todos los medidores de audio (micrófono, análisis de voz, ruido del entorno, calibración y voz del entrevistador) se crean con `nuevoAudioCtx()`, que usa `webkitAudioContext` si hace falta y los «despierta» al próximo toque o tecla (Safari los deja dormidos si no empezaron con un toque; antes la voz se medía en cero en iPhone).

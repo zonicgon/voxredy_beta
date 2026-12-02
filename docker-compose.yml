@@ -1,0 +1,37 @@
+# VoxReady con Docker: la app + PostgreSQL 16 con el esquema y los temas de ejemplo ya cargados.
+#   1) cp .env.example .env   y completa al menos GROQ_API_KEY y JWT_SECRET
+#   2) docker compose up --build
+#   3) abre http://localhost:8000
+# Para borrar la base y empezar de cero: docker compose down -v
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: voxready
+      POSTGRES_USER: voxready
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voxready_local}
+    volumes:
+      - datos_pg:/var/lib/postgresql/data
+      # solo la primera vez (volumen vacío): crea las 13 tablas, la organización demo y los temas de ejemplo
+      - ./base_de_datos/voxready_neon.sql:/docker-entrypoint-initdb.d/01_voxready.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voxready -d voxready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://voxready:${POSTGRES_PASSWORD:-voxready_local}@db:5432/voxready
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  datos_pg:

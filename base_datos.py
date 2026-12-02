@@ -15,12 +15,16 @@ La página usa la base solo si DATABASE_URL y JWT_SECRET están configuradas; si
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
+import random
 import re
 import secrets
+import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
@@ -37,30 +41,33 @@ except ImportError:  # sin la librería, la página sigue como maqueta
     psycopg = None
 
 router = APIRouter()
-_CONFIG = {"temas": {}, "version": "", "limitar": None}
+_CONFIG = {"temas": {}, "version": "", "limitar": None, "calcular_global": None, "calcular_trabajar": None}
 
 # ------------------------------------------------------------------ equivalencias página ↔ base
 CATEGORIA = {"Sanitaria": "health", "Reputacional": "reputational", "Operativa": "operational"}
 NIVEL = {"Básico": "basic", "Intermedio": "intermediate", "Difícil": "hard"}
 OPTICA = {"Empática": "empathetic", "Formal": "formal", "Técnica": "technical"}
-ROL = {"vocero": "spokesperson", "admin": "client_admin"}
+ROL = {"vocero": "spokesperson", "admin": "client_admin", "revisor": "master_config"}
 AREA = {"Expresión": "expression", "Tono de voz": "voice_tone", "Coherencia": "coherence", "Empatía": "empathy"}
+AREA_ES = {v: k for k, v in AREA.items()}
 NIVEL_AREA = {"Prioridad alta": "high_priority", "Por reforzar": "reinforce", "Afinar detalles": "fine_tune"}
 CONSERVAR = {"completo": "full", "solo_notas": "scores_only"}
 _inv = lambda d: {v: k for k, v in d.items()}
 CATEGORIA_ES, NIVEL_ES, OPTICA_ES, ROL_ES, CONSERVAR_ES = map(_inv, (CATEGORIA, NIVEL, OPTICA, ROL, CONSERVAR))
-ROL_ES["master_config"] = "admin"
 LIMITES = {"titulo": 80, "contexto": 1500, "item": 220, "dossier": 300, "max_items": 8, "max_dossier": 10}
 DEMO = {
     "bryan.retamales@voxready.demo": ("Bryan", "Retamales", "spokesperson"),
     "carlos.ruiz@voxready.demo": ("Carlos", "Ruiz", "client_admin"),
+    "valentina.soto@voxready.demo": ("Valentina", "Soto", "master_config"),  # v60: revisora de VoxReady (configurador maestro)
 }
 ITERACIONES = 390_000  # PBKDF2-SHA256
 
 
-def configurar(temas, version, limitar=None):
-    """app.py entrega los temas de ejemplo (para «Restaurar el original»), su versión y el límite por IP."""
-    _CONFIG.update(temas=temas, version=version, limitar=limitar)
+def configurar(temas, version, limitar=None, calcular_global=None, calcular_trabajar=None, rubrica_defecto=None):
+    """app.py entrega los temas de ejemplo (para «Restaurar el original»), su versión, el límite por IP y (v60) las
+    fórmulas de la nota global y de las áreas a trabajar, para recalcular el informe cuando una persona corrige notas."""
+    _CONFIG.update(temas=temas, version=version, limitar=limitar, calcular_global=calcular_global, calcular_trabajar=calcular_trabajar,
+                   rubrica_defecto=rubrica_defecto or {})
 
 
 def url_bd():
@@ -117,7 +124,11 @@ def estado(forzar=False):
                                "AND table_type = 'BASE TABLE'").fetchone()["n"]
             escenarios = c.execute("SELECT count(*) AS n FROM scenario WHERE status <> 'archived'").fetchone()["n"]
             usuarios = c.execute("SELECT count(*) AS n FROM app_user").fetchone()["n"]
+            migrada = c.execute("""SELECT count(*) AS n FROM information_schema.columns
+                                   WHERE table_name = 'client' AND column_name = 'invite_code'""").fetchone()["n"] > 0
+            organizaciones = c.execute("SELECT count(*) AS n FROM client").fetchone()["n"]
         v = {"configurada": True, "conectada": True, "tablas": tablas, "escenarios": escenarios, "usuarios": usuarios,
+             "organizaciones": organizaciones, "modelo": "v2.2" if migrada else "v2.1", "falta_migracion": not migrada,
              "ms": round((time.time() - t0) * 1000)}
     except HTTPException as e:
         v = {"configurada": True, "conectada": False, "detalle": e.detail}
@@ -184,7 +195,9 @@ def usuario_de_token(c, authorization):
     datos = leer_token(_token_de(authorization)) if authorization else None
     if not datos:
         return None
-    return c.execute("SELECT * FROM app_user WHERE id = %s AND status = 'active'", (datos["sub"],)).fetchone()
+    return c.execute("""SELECT u.* FROM app_user u LEFT JOIN client cl ON cl.id = u.client_id
+                        WHERE u.id = %s AND u.status = 'active' AND (u.client_id IS NULL OR cl.status = 'active')""",
+                     (datos["sub"],)).fetchone()
 
 
 def _limitar(request: Request):
@@ -204,6 +217,14 @@ def usuario_actual(request: Request, authorization: Optional[str] = Header(defau
 def admin_actual(u=Depends(usuario_actual)):
     if u["role"] not in ("client_admin", "master_config"):
         raise HTTPException(status_code=403, detail="Solo el administrador del cliente puede hacer esto.")
+    return u
+
+
+def revisor_actual(u=Depends(usuario_actual)):
+    """v60: la revisión humana es del configurador maestro (equipo de VoxReady), no del admin del cliente:
+    así el admin sigue sin ver las notas de cada vocero."""
+    if u["role"] != "master_config":
+        raise HTTPException(status_code=403, detail="Solo el equipo revisor de VoxReady puede revisar informes.")
     return u
 
 
@@ -253,6 +274,7 @@ class Registro(BaseModel):
     apellido: str = Field(max_length=60)
     correo: str = Field(max_length=120)
     contrasena: str = Field(min_length=6, max_length=200)
+    codigo: str = Field(default="", max_length=16)  # v61: código de invitación de la organización
 
 
 class Entrada(BaseModel):
@@ -287,12 +309,24 @@ def registrar(d: Registro, request: Request):
         raise HTTPException(status_code=400, detail="Escribe tu nombre y tu apellido.")
     if not correo_valido(correo):
         raise HTTPException(status_code=400, detail="Escribe un correo válido.")
+    codigo = re.sub(r"[^A-Za-z0-9]", "", d.codigo or "").upper()
+    if not codigo:
+        raise HTTPException(status_code=400, detail="Escribe el código de invitación que te dio tu organización.")
     with conexion() as c:
+        org = c.execute("SELECT * FROM client WHERE upper(invite_code) = %s", (codigo,)).fetchone()
+        if not org:
+            raise HTTPException(status_code=400, detail="Ese código de invitación no existe. Revísalo o pídeselo al admin de tu organización.")
+        if org["status"] != "active":
+            raise HTTPException(status_code=403, detail="Esa organización está suspendida. Habla con el admin de tu organización.")
+        if org["max_voceros"]:
+            n = c.execute("SELECT count(*) AS n FROM app_user WHERE client_id = %s AND role = 'spokesperson' AND status = 'active'", (org["id"],)).fetchone()["n"]
+            if n >= org["max_voceros"]:
+                raise HTTPException(status_code=403, detail="Tu organización ya usó todos sus cupos de voceros. Habla con su admin.")
         if c.execute("SELECT 1 FROM app_user WHERE lower(email) = %s", (correo,)).fetchone():
             raise HTTPException(status_code=409, detail="Ya existe una cuenta con ese correo. Inicia sesión.")
         u = c.execute("""INSERT INTO app_user (client_id, email, display_name, first_name, last_name, password_hash, role)
                          VALUES (%s, %s, %s, %s, %s, %s, 'spokesperson') RETURNING *""",
-                      (cliente_registro(c), correo, f"{nombre} {apellido}", nombre, apellido, cifrar(d.contrasena))).fetchone()
+                      (org["id"], correo, f"{nombre} {apellido}", nombre, apellido, cifrar(d.contrasena))).fetchone()
         return _respuesta_sesion(c, u)
 
 
@@ -301,7 +335,10 @@ def entrar(d: Entrada, request: Request):
     _limitar(request)
     correo = limpio(d.correo, 120).lower()
     with conexion() as c:
-        u = c.execute("SELECT * FROM app_user WHERE lower(email) = %s AND status = 'active'", (correo,)).fetchone()
+        u = c.execute("""SELECT u.* FROM app_user u LEFT JOIN client cl ON cl.id = u.client_id
+                         WHERE lower(u.email) = %s AND u.status = 'active'""", (correo,)).fetchone()
+        if u and u["client_id"] and c.execute("SELECT status FROM client WHERE id = %s", (u["client_id"],)).fetchone()["status"] != "active":
+            raise HTTPException(status_code=403, detail="Tu organización está suspendida. Habla con el admin de tu organización.")
         if not u and correo in DEMO and d.contrasena == "voxready" and bd_estado()["acceso_demo"]:
             u = _crear_demo(c, correo)
         if not u or not verificar(d.contrasena, u["password_hash"]):
@@ -314,7 +351,8 @@ def _crear_demo(c, correo):
     return c.execute("""INSERT INTO app_user (client_id, email, display_name, first_name, last_name, password_hash, role)
                         VALUES (%s, %s, %s, %s, %s, %s, %s)
                         ON CONFLICT ((lower(email))) DO UPDATE SET status = app_user.status RETURNING *""",
-                     (cliente_registro(c), correo, f"{nombre} {apellido}", nombre, apellido, cifrar("voxready"), rol)).fetchone()
+                     (None if rol == "master_config" else cliente_registro(c), correo, f"{nombre} {apellido}", nombre, apellido,
+                      cifrar("voxready"), rol)).fetchone()  # el configurador maestro no pertenece a una organización
 
 
 @router.post("/api/auth/demo")
@@ -342,13 +380,21 @@ def _enviar_correo(destino, codigo):
         return False
     cuerpo = json.dumps({"from": remitente, "to": [destino], "subject": "Tu código de VoxReady",
                          "text": f"Tu código para cambiar la contraseña de VoxReady es {codigo}. Vence en 15 minutos. "
-                                 "Si no lo pediste, ignora este correo."}).encode()
-    req = urllib.request.Request("https://api.resend.com/emails", data=cuerpo, method="POST",
+                                 "Si no lo pediste, ignora este correo.",
+                         "html": ('<div style="font-family:Arial,sans-serif;font-size:15px;color:#17354F">'
+                                  "<p>Tu código para cambiar la contraseña de <b>VoxReady</b> es:</p>"
+                                  f'<p style="font-size:28px;letter-spacing:6px;font-weight:bold">{codigo}</p>'
+                                  "<p>Vence en 15 minutos. Si no lo pediste, ignora este correo.</p></div>")}).encode()
+    req = urllib.request.Request(os.getenv("RESEND_API_URL", "https://api.resend.com/emails"), data=cuerpo, method="POST",
                                  headers={"Authorization": f"Bearer {clave}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             return 200 <= r.status < 300
-    except (urllib.error.URLError, OSError):
+    except urllib.error.HTTPError as e:  # Resend explica el motivo (dominio sin verificar, clave mala…): queda en los logs de Vercel
+        print("Resend rechazó el correo:", e.code, e.read()[:300])
+        return False
+    except (urllib.error.URLError, OSError) as e:
+        print("No se pudo contactar a Resend:", repr(e)[:200])
         return False
 
 
@@ -734,7 +780,7 @@ def completar_sesion(sid: str, d: Completar, u=Depends(usuario_actual)):
                         (sid, version, _nota(final.get("puntaje_global")), final.get("resumen"), final.get("fortaleza_principal"),
                          final.get("recomendacion_principal"), Jsonb(jueces), Jsonb(final.get("topes_aplicados") or []),
                          [k for k, v in (d.informes or {}).items() if v], Jsonb(final),
-                         f"app-{_CONFIG['version']}", proveedor)).fetchone()
+                         version_rubrica(), proveedor)).fetchone()
         trabajar = {a.get("nombre"): a for a in (final.get("areas_a_trabajar") or []) if isinstance(a, dict)}
         for a in final.get("areas") or []:
             clave = AREA.get(a.get("nombre")) if isinstance(a, dict) else None
@@ -745,12 +791,15 @@ def completar_sesion(sid: str, d: Completar, u=Depends(usuario_actual)):
                          VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (report_id, area_key) DO NOTHING""",
                       (rep["id"], clave, _nota(a.get("puntaje")), [str(x) for x in (a.get("fuentes") or [])],
                        None if solo_notas else a.get("comentario"), bool(t), NIVEL_AREA.get(t.get("nivel")), t.get("ejercicio")))
+        _abrir_caso_revision(c, sid, rep["id"], final)
         item = _items(c, u, sid)[0]
+    avisar_webhook(u["client_id"], "analisis.completado", sid)  # v61 (RF-12): ya quedó guardado; el aviso no frena el guardado
     return item
 
 
 SQL_MIS = """
-SELECT s.*, sc.slug, r.judges, r.final_report
+SELECT s.*, sc.slug, r.judges, r.final_report,
+       (SELECT lc.status FROM labeling_case lc WHERE lc.session_id = s.id ORDER BY lc.created_at DESC LIMIT 1) AS revision
 FROM session s JOIN scenario sc ON sc.id = s.scenario_id
 LEFT JOIN report r ON r.session_id = s.id AND r.is_current
 WHERE s.user_id = %s AND s.status IN ('completed', 'abandoned') {extra}
@@ -772,6 +821,7 @@ def _items(c, u, sid=None):
             "consentimiento": {"aceptado_en": ms(s["consented_at"]), "version": s["consent_text_version"]} if s["consent_accepted"] else None,
             "transcripcion": s["transcript"] or [], "informes": s["judges"] or {},
             "final": s["final_report"] if s["final_report"] else None,
+            "revision": {"pending": "pendiente", "resolved": "revisada"}.get(s["revision"]),
         })
     return salida
 
@@ -827,15 +877,20 @@ def fijar_agenda(d: Agenda, u=Depends(usuario_actual)):
 
 
 # ------------------------------------------------------------------ organización y retención
-def _org(c, client_id):
-    o = c.execute("SELECT * FROM client WHERE id = %s", (client_id,)).fetchone()
-    return {"id": str(o["id"]), "nombre": o["name"], "retencion_dias": o["retention_days"], "conservar": CONSERVAR_ES[o["retention_mode"]]}
+def _org(c, client_id, admin=False):
+    o = c.execute("SELECT * FROM client WHERE id = %s", (client_id,)).fetchone() if client_id else None
+    if not o:  # v60: el configurador maestro no tiene organización
+        return {"id": None, "nombre": "Equipo VoxReady", "retencion_dias": 30, "conservar": "completo"}
+    d = {"id": str(o["id"]), "nombre": o["name"], "retencion_dias": o["retention_days"], "conservar": CONSERVAR_ES[o["retention_mode"]]}
+    if admin:  # v61: solo el admin ve el código de invitación y la integración
+        d.update(codigo=o["invite_code"], max_voceros=o["max_voceros"], webhook=_webhook_publico(o))
+    return d
 
 
 @router.get("/api/organizacion")
 def ver_organizacion(u=Depends(usuario_actual)):
     with conexion() as c:
-        return _org(c, u["client_id"])
+        return _org(c, u["client_id"], admin=u["role"] == "client_admin")
 
 
 class Retencion(BaseModel):
@@ -909,7 +964,7 @@ def procesar_borrado(rid: str, u=Depends(admin_actual)):
 def panel(u=Depends(admin_actual)):
     with conexion() as c:
         _purgar(c)
-        org = _org(c, u["client_id"])
+        org = _org(c, u["client_id"], admin=True)
         temas = [escenario_pagina(r, False) for r in _escenarios(c, u["client_id"], True)]
         por_tema = {r["slug"]: r["n"] for r in c.execute(
             """SELECT sc.slug, count(*) AS n FROM session s JOIN scenario sc ON sc.id = s.scenario_id
@@ -933,3 +988,650 @@ def panel(u=Depends(admin_actual)):
         "lista_voceros": [{"nombre": f"{v['first_name'] or v['display_name']} {v['last_name'] or ''}".strip(), "correo": v["email"],
                            "sesiones": v["sesiones"], "ultima": ms(v["ultima"])} for v in voceros],
     }
+
+
+# ------------------------------------------------------------------ revisión humana (RF-10 / RNF-08)
+# Al guardar un informe, el CÓDIGO (no la IA) decide si una persona debe revisarlo:
+#   low_confidence  alguna área sin datos o medida en malas condiciones, o sin evaluación de lo que dijo
+#   borderline      la nota global quedó pegada a un límite de nivel (2,5 o 3,5)
+#   random          muestra al azar de los informes normales (control de calidad; REVISION_MUESTRA, por defecto 10 %)
+# El revisor (configurador maestro, equipo de VoxReady; el vocero aparece con un seudónimo) ve la entrevista, confirma o corrige cada nota y deja un comentario. Cada corrección
+# queda en labeling_correction; si cambió alguna nota, se crea una versión nueva del informe (la de la IA se conserva).
+LIMITES_NIVEL = (2.5, 3.5)
+MARGEN_LIMITE = 0.15
+
+
+def _muestra():
+    r = rubrica_vigente()
+    if r.get("revision_muestra") is not None:
+        return r["revision_muestra"]
+    try:
+        return max(0.0, min(1.0, float(os.getenv("REVISION_MUESTRA", "0.10"))))
+    except ValueError:
+        return 0.10
+
+
+def motivos_revision(final, al_azar=None):
+    """Devuelve (razón, [motivos en palabras]) o (None, []). Mismas reglas en la maqueta de la página."""
+    final = final or {}
+    poco = []
+    for a in final.get("areas") or []:
+        if not isinstance(a, dict) or not a.get("nombre"):
+            continue
+        if a.get("puntaje") is None:
+            poco.append(f"{a['nombre']}: sin datos")
+        elif a.get("fiabilidad") in ("baja", "parcial"):
+            poco.append(f"{a['nombre']}: medida en malas condiciones (calibración, luz o ruido)")
+    disponibles = final.get("fuentes_disponibles")
+    if isinstance(disponibles, list) and "contenido" not in disponibles:
+        poco.append("No hubo evaluación de lo que dijo el vocero")
+    if poco:
+        return "low_confidence", poco
+    g = _nota(final.get("puntaje_global"))
+    if g is not None:
+        margen = rubrica_vigente().get("revision_margen", MARGEN_LIMITE)
+        for lim in (2.5, rubrica_vigente().get("umbral_a_trabajar", 3.5)):
+            if abs(g - lim) <= margen + 1e-9:
+                return "borderline", [f"La nota global ({g:.1f}) quedó en el límite de nivel {lim:.1f}"]
+        if (random.random() if al_azar is None else al_azar) < _muestra():
+            return "random", ["Muestra al azar para control de calidad"]
+    return None, []
+
+
+def _abrir_caso_revision(c, sid, report_id, final):
+    c.execute("DELETE FROM labeling_case WHERE session_id = %s AND status = 'pending'", (sid,))  # informe nuevo: el caso viejo ya no aplica
+    razon, _ = motivos_revision(final)
+    c.execute("UPDATE report SET low_confidence = %s WHERE id = %s", (razon == "low_confidence", report_id))
+    if razon:
+        c.execute("INSERT INTO labeling_case (session_id, report_id, reason) VALUES (%s, %s, %s)", (sid, report_id, razon))
+
+
+RAZON_ES = {"low_confidence": "Baja confianza", "borderline": "En el límite", "random": "Muestra al azar"}
+
+SQL_CASOS = """
+SELECT lc.id, lc.reason, lc.status, lc.created_at, lc.resolved_at, lc.report_id, lc.session_id,
+       s.scenario_title, s.retention_mode, s.transcript, s.created_at AS fecha_sesion,
+       'Vocero ' || upper(left(md5(u.id::text), 4)) AS vocero, cl.name AS organizacion,
+       r.overall_score AS nota_ia, r.final_report,
+       (SELECT r2.overall_score FROM report r2 WHERE r2.session_id = s.id AND r2.is_current) AS nota_vigente,
+       rv.display_name AS revisor,
+       (SELECT count(*) FROM labeling_correction x WHERE x.labeling_case_id = lc.id AND x.ai_score IS DISTINCT FROM x.corrected_score) AS cambios
+FROM labeling_case lc
+JOIN session s ON s.id = lc.session_id
+JOIN app_user u ON u.id = s.user_id
+JOIN client cl ON cl.id = s.client_id
+JOIN report r ON r.id = lc.report_id
+LEFT JOIN app_user rv ON rv.id = lc.resolved_by
+WHERE (s.client_id = %s OR %s) {extra}
+ORDER BY (lc.status = 'pending') DESC, CASE lc.reason WHEN 'low_confidence' THEN 0 WHEN 'borderline' THEN 1 ELSE 2 END, lc.created_at
+"""
+
+
+def _caso_resumen(r):
+    _, motivos = motivos_revision(r["final_report"], al_azar=0.0)
+    if r["reason"] == "random":
+        motivos = ["Muestra al azar para control de calidad"]
+    return {
+        "id": str(r["id"]), "fecha": ms(r["fecha_sesion"]), "vocero": r["vocero"], "organizacion": r["organizacion"], "tema_titulo": r["scenario_title"],
+        "razon": r["reason"], "razon_texto": RAZON_ES.get(r["reason"], r["reason"]), "motivos": motivos,
+        "estado": "pendiente" if r["status"] == "pending" else "revisado",
+        "nota_ia": float(r["nota_ia"]) if r["nota_ia"] is not None else None,
+        "nota_final": float(r["nota_vigente"]) if r["nota_vigente"] is not None else None,
+        "revisor": r["revisor"], "revisado": ms(r["resolved_at"]), "cambios": r["cambios"] or 0,
+    }
+
+
+def _casos(c, u, extra="", args=()):
+    return c.execute(SQL_CASOS.format(extra=extra), (u["client_id"], u["role"] == "master_config", *args)).fetchall()
+
+
+def _caso(c, u, cid):
+    try:
+        filas = _casos(c, u, "AND lc.id = %s", (cid,))
+    except Exception:
+        filas = []
+    if not filas:
+        raise HTTPException(status_code=404, detail="Ese caso no existe o ya se borró (la entrevista venció o la borró el vocero).")
+    return filas[0]
+
+
+@router.get("/api/revision")
+def cola_revision(estado: str = "pendiente", u=Depends(revisor_actual)):
+    with conexion() as c:
+        _purgar(c)
+        extra = {"pendiente": "AND lc.status = 'pending'", "revisado": "AND lc.status = 'resolved'"}.get(estado, "")
+        casos = [_caso_resumen(r) for r in _casos(c, u, extra)]
+        pendientes = c.execute("""SELECT count(*) AS n FROM labeling_case lc JOIN session s ON s.id = lc.session_id
+                                  WHERE (s.client_id = %s OR %s) AND lc.status = 'pending'""",
+                               (u["client_id"], u["role"] == "master_config")).fetchone()["n"]
+    return {"casos": casos, "pendientes": pendientes, "muestra_al_azar": _muestra()}
+
+
+@router.get("/api/revision/{cid}")
+def ver_caso(cid: str, u=Depends(revisor_actual)):
+    with conexion() as c:
+        r = _caso(c, u, cid)
+        notas = {a["area_key"]: a for a in c.execute("SELECT area_key, score, comment FROM area_score WHERE report_id = %s", (r["report_id"],)).fetchall()}
+        correcciones = {x["area_key"]: x for x in c.execute(
+            "SELECT area_key, ai_score, corrected_score, comment FROM labeling_correction WHERE labeling_case_id = %s", (cid,)).fetchall()}
+        vigente = c.execute("SELECT final_report FROM report WHERE session_id = %s AND is_current", (r["session_id"],)).fetchone()
+    final = r["final_report"] or {}
+    areas = []
+    for a in final.get("areas") or []:
+        clave = AREA.get(a.get("nombre")) if isinstance(a, dict) else None
+        if not clave:
+            continue
+        n = notas.get(clave) or {}
+        k = correcciones.get(clave)
+        areas.append({"clave": clave, "nombre": a["nombre"], "nota_ia": float(n["score"]) if n.get("score") is not None else None,
+                      "comentario_ia": a.get("comentario") or "", "fiabilidad": a.get("fiabilidad"), "fuentes": a.get("fuentes") or [],
+                      "nota_corregida": float(k["corrected_score"]) if k else None, "comentario_revisor": (k or {}).get("comment") or ""})
+    caso = _caso_resumen(r)
+    caso.update(areas=areas, transcripcion=r["transcript"] or [], solo_notas=r["retention_mode"] == "scores_only",
+                resumen_ia=final.get("resumen") or "", topes=final.get("topes_aplicados") or [],
+                comentario_general=(((vigente or {}).get("final_report") or {}).get("revision_humana") or {}).get("comentario", "")
+                if r["status"] == "resolved" else "")
+    return caso
+
+
+class NotaRevisada(BaseModel):
+    clave: str = Field(pattern="^(expression|voice_tone|coherence|empathy)$")
+    nota: float = Field(ge=0, le=5)
+    comentario: str = Field(default="", max_length=1000)
+
+
+class Revision(BaseModel):
+    areas: list[NotaRevisada] = Field(default_factory=list, max_length=4)
+    comentario: str = Field(default="", max_length=1000)
+
+
+@router.post("/api/revision/{cid}")
+def resolver_caso(cid: str, d: Revision, u=Depends(revisor_actual)):
+    with conexion() as c:
+        r = _caso(c, u, cid)
+        if r["status"] != "pending":
+            raise HTTPException(status_code=409, detail="Este caso ya fue revisado.")
+        notas = {a["area_key"]: a for a in c.execute("SELECT * FROM area_score WHERE report_id = %s", (r["report_id"],)).fetchall()}
+        enviadas = {a.clave: a for a in d.areas}
+        if not enviadas:
+            raise HTTPException(status_code=400, detail="Revisa al menos un área.")
+        cambios = []
+        for clave, a in enviadas.items():
+            antes = notas.get(clave, {}).get("score")
+            antes = float(antes) if antes is not None else None
+            nueva = round(a.nota, 1)
+            c.execute("""INSERT INTO labeling_correction (labeling_case_id, area_key, ai_score, corrected_score, comment, corrected_by)
+                         VALUES (%s, %s, %s, %s, %s, %s)""", (cid, clave, antes, nueva, limpio(a.comentario, 1000) or None, u["id"]))
+            if antes is None or abs(antes - nueva) >= 0.05:
+                cambios.append({"area": AREA_ES[clave], "antes": antes, "despues": nueva, "comentario": limpio(a.comentario, 1000)})
+        c.execute("UPDATE labeling_case SET status = 'resolved', resolved_by = %s, resolved_at = now() WHERE id = %s", (u["id"], cid))
+        cliente = c.execute("SELECT client_id FROM session WHERE id = %s", (r["session_id"],)).fetchone()["client_id"]
+        if cambios:
+            _informe_corregido(c, r, notas, enviadas, cambios, limpio(d.comentario, 1000), u)
+        elif d.comentario.strip():  # sin cambios de nota, el comentario queda igual en el informe vigente
+            c.execute("""UPDATE report SET final_report = jsonb_set(final_report, '{revision_humana}', %s::jsonb)
+                         WHERE session_id = %s AND is_current""",
+                      (json.dumps({"fecha": int(time.time() * 1000), "cambios": [], "comentario": limpio(d.comentario, 1000),
+                                   "nota_ia": float(r["nota_ia"]) if r["nota_ia"] is not None else None}), r["session_id"]))
+        caso = _caso_resumen(_caso(c, u, cid))
+    if cambios:
+        avisar_webhook(cliente, "informe.revisado", str(r["session_id"]))
+    return {"caso": caso, "cambios": len(cambios)}
+
+
+def _informe_corregido(c, r, notas, enviadas, cambios, comentario, revisor):
+    """Versión nueva del informe con las notas de la persona. La de la IA queda guardada (is_current = false)."""
+    viejo = c.execute("SELECT * FROM report WHERE id = %s", (r["report_id"],)).fetchone()
+    final = json.loads(json.dumps(viejo["final_report"] or {}))
+    for a in final.get("areas") or []:
+        clave = AREA.get(a.get("nombre")) if isinstance(a, dict) else None
+        if clave in enviadas:
+            nueva = round(enviadas[clave].nota, 1)
+            if a.get("puntaje") is None or abs(float(a["puntaje"]) - nueva) >= 0.05:
+                a["puntaje_ia"] = a.get("puntaje")
+                a["puntaje"] = nueva
+                a["revisado"] = True
+            if enviadas[clave].comentario.strip():
+                a["comentario_revisor"] = limpio(enviadas[clave].comentario, 1000)
+    topes = [t for t in final.get("topes_aplicados") or [] if not str(t).startswith("La nota global se limitó")]
+    if _CONFIG["calcular_global"]:
+        nota, freno = _CONFIG["calcular_global"]([{"nombre": a["nombre"], "puntaje": a.get("puntaje")} for a in final.get("areas") or []])
+        final["puntaje_global"] = nota
+        if freno:
+            topes.append(freno)
+    final["topes_aplicados"] = topes
+    if _CONFIG["calcular_trabajar"]:
+        ejercicios = {a.get("nombre"): a.get("ejercicio") for a in final.get("areas_a_trabajar") or [] if isinstance(a, dict)}
+        nuevas = _CONFIG["calcular_trabajar"]([{"nombre": a["nombre"], "puntaje": a.get("puntaje"), "fiabilidad": a.get("fiabilidad"),
+                                                "fuentes": a.get("fuentes") or []} for a in final.get("areas") or []])
+        for a in nuevas:
+            a["ejercicio"] = ejercicios.get(a["nombre"], "")
+        final["areas_a_trabajar"] = nuevas
+    final["revision_humana"] = {"fecha": int(time.time() * 1000), "cambios": cambios, "comentario": comentario,
+                                "nota_ia": float(viejo["overall_score"]) if viejo["overall_score"] is not None else None}
+    version = c.execute("SELECT coalesce(max(version_no), 0) + 1 AS n FROM report WHERE session_id = %s", (r["session_id"],)).fetchone()["n"]
+    c.execute("UPDATE report SET is_current = false WHERE session_id = %s", (r["session_id"],))
+    nuevo = c.execute("""INSERT INTO report (session_id, version_no, overall_score, summary, main_strength, main_recommendation,
+                         priority_reason, judges, caps_applied, sources_available, final_report, rubric_version, ai_provider, ai_model)
+                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'revision_humana', %s) RETURNING id""",
+                      (r["session_id"], version, _nota(final.get("puntaje_global")), viejo["summary"], viejo["main_strength"],
+                       viejo["main_recommendation"], viejo["priority_reason"], Jsonb(viejo["judges"] or {}), Jsonb(topes),
+                       viejo["sources_available"], Jsonb(final), viejo["rubric_version"], limpio(revisor["display_name"], 100))).fetchone()
+    trabajar = {a["nombre"]: a for a in final.get("areas_a_trabajar") or []}
+    for clave, n in notas.items():
+        nombre = AREA_ES.get(clave)
+        nueva = round(enviadas[clave].nota, 1) if clave in enviadas else (float(n["score"]) if n["score"] is not None else None)
+        t = trabajar.get(nombre, {})
+        c.execute("""INSERT INTO area_score (report_id, area_key, score, sources, comment, to_work_on, level, exercise)
+                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+                  (nuevo["id"], clave, nueva, n["sources"], n["comment"], bool(t), NIVEL_AREA.get(t.get("nivel")), t.get("ejercicio") or n["exercise"]))
+
+
+# ================================================================== v61
+# ------------------------------------------------------------------ m2 · Rúbrica y patrón maestro (configurador maestro)
+# Los pesos y umbrales que usa app.py para la nota global. Por defecto, los de app.py; el configurador maestro los
+# puede ajustar (quedan en platform_setting['rubrica'] con número de versión, que se guarda en cada informe).
+_RUBRICA_CACHE = {"t": 0.0, "v": None}
+
+
+def rubrica_por_defecto():
+    return dict(_CONFIG.get("rubrica_defecto") or {})
+
+
+def rubrica_vigente(forzar=False):
+    """Rúbrica en uso: la por defecto + lo que guardó el configurador maestro (caché de 30 s)."""
+    base = rubrica_por_defecto()
+    if not disponible():
+        return base
+    if not forzar and _RUBRICA_CACHE["v"] is not None and time.time() - _RUBRICA_CACHE["t"] < 30:
+        return _RUBRICA_CACHE["v"]
+    try:
+        with conexion() as c:
+            fila = c.execute("SELECT value FROM platform_setting WHERE key = 'rubrica'").fetchone()
+        if fila and isinstance(fila["value"], dict):
+            base.update({k: v for k, v in fila["value"].items() if k in base or k in ("version", "actualizado", "nota")})
+    except Exception as e:  # sin la tabla (falta la migración) o sin conexión: se usa la por defecto
+        print("Rúbrica por defecto (no se pudo leer platform_setting):", repr(e)[:160])
+    _RUBRICA_CACHE.update(t=time.time(), v=base)
+    return base
+
+
+def version_rubrica():
+    return f"app-{_CONFIG['version']}/r{rubrica_vigente().get('version', 0)}"
+
+
+class RubricaIn(BaseModel):
+    pesos: dict[str, float]
+    freno_coherencia: float = Field(ge=0, le=5)
+    freno_margen: float = Field(ge=0, le=2)
+    umbral_a_trabajar: float = Field(ge=1, le=5)
+    revision_muestra: float = Field(ge=0, le=1)
+    revision_margen: float = Field(ge=0, le=0.5)
+    nota: str = Field(default="", max_length=300)
+
+
+def revisor_maestro(u=Depends(usuario_actual)):
+    if u["role"] != "master_config":
+        raise HTTPException(status_code=403, detail="Solo el configurador maestro de VoxReady puede hacer esto.")
+    return u
+
+
+@router.get("/api/maestro/rubrica")
+def ver_rubrica(u=Depends(revisor_maestro)):
+    with conexion() as c:
+        fila = c.execute("""SELECT p.updated_at, a.display_name FROM platform_setting p LEFT JOIN app_user a ON a.id = p.updated_by
+                            WHERE p.key = 'rubrica'""").fetchone()
+    return {"rubrica": rubrica_vigente(forzar=True), "por_defecto": rubrica_por_defecto(),
+            "actualizado": ms(fila["updated_at"]) if fila else None, "actualizado_por": fila["display_name"] if fila else None,
+            "version_informes": version_rubrica()}
+
+
+@router.put("/api/maestro/rubrica")
+def guardar_rubrica(d: RubricaIn, u=Depends(revisor_maestro)):
+    areas = list(AREA.keys())
+    if set(d.pesos) != set(areas):
+        raise HTTPException(status_code=400, detail="Faltan pesos: deben venir las 4 áreas.")
+    if any(not 0.05 <= float(v) <= 0.7 for v in d.pesos.values()):
+        raise HTTPException(status_code=400, detail="Cada peso debe estar entre 5 % y 70 %.")
+    total = sum(float(v) for v in d.pesos.values())
+    pesos = {k: round(float(d.pesos[k]) / total, 4) for k in areas}  # se normalizan para que sumen 100 %
+    anterior = rubrica_vigente(forzar=True)
+    valor = {"pesos": pesos, "freno_coherencia": round(d.freno_coherencia, 2), "freno_margen": round(d.freno_margen, 2),
+             "umbral_a_trabajar": round(d.umbral_a_trabajar, 2), "revision_muestra": round(d.revision_muestra, 3),
+             "revision_margen": round(d.revision_margen, 2), "version": int(anterior.get("version", 0)) + 1,
+             "nota": limpio(d.nota, 300), "actualizado": int(time.time() * 1000)}
+    with conexion() as c:
+        c.execute("""INSERT INTO platform_setting (key, value, updated_by, updated_at) VALUES ('rubrica', %s, %s, now())
+                     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()""",
+                  (Jsonb(valor), u["id"]))
+    _RUBRICA_CACHE.update(t=0.0, v=None)
+    return ver_rubrica(u)
+
+
+@router.delete("/api/maestro/rubrica")
+def restaurar_rubrica(u=Depends(revisor_maestro)):
+    anterior = rubrica_vigente(forzar=True)
+    valor = {**rubrica_por_defecto(), "version": int(anterior.get("version", 0)) + 1, "nota": "Valores por defecto",
+             "actualizado": int(time.time() * 1000)}
+    with conexion() as c:
+        c.execute("""INSERT INTO platform_setting (key, value, updated_by, updated_at) VALUES ('rubrica', %s, %s, now())
+                     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()""",
+                  (Jsonb(valor), u["id"]))
+    _RUBRICA_CACHE.update(t=0.0, v=None)
+    return ver_rubrica(u)
+
+
+# Validación experta de las microlecciones (RF-09): quién la revisó y cuándo
+class ValidacionIn(BaseModel):
+    leccion: str = Field(pattern="^[a-z_]{3,30}$")
+    experto: str = Field(default="", max_length=120)
+    cargo: str = Field(default="", max_length=160)
+    nota: str = Field(default="", max_length=500)
+    validada: bool = True
+
+
+def _validaciones(c):
+    fila = c.execute("SELECT value FROM platform_setting WHERE key = 'microlecciones'").fetchone()
+    return fila["value"] if fila and isinstance(fila["value"], dict) else {}
+
+
+@router.get("/api/microlecciones/validacion")
+def ver_validaciones(u=Depends(usuario_actual)):
+    with conexion() as c:
+        return {"validaciones": _validaciones(c)}
+
+
+@router.put("/api/maestro/microlecciones")
+def validar_leccion(d: ValidacionIn, u=Depends(revisor_maestro)):
+    if d.validada and not limpio(d.experto, 120):
+        raise HTTPException(status_code=400, detail="Escribe el nombre de la persona experta que la validó.")
+    with conexion() as c:
+        v = _validaciones(c)
+        if d.validada:
+            v[d.leccion] = {"experto": limpio(d.experto, 120), "cargo": limpio(d.cargo, 160), "nota": limpio(d.nota, 500),
+                            "fecha": int(time.time() * 1000), "registrado_por": u["display_name"]}
+        else:
+            v.pop(d.leccion, None)
+        c.execute("""INSERT INTO platform_setting (key, value, updated_by, updated_at) VALUES ('microlecciones', %s, %s, now())
+                     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()""",
+                  (Jsonb(v), u["id"]))
+    return {"validaciones": v}
+
+
+# ------------------------------------------------------------------ m1 · Organizaciones (configurador maestro) · RNF-07
+def _codigo_nuevo(c):
+    alfabeto = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # sin 0/O ni 1/I para que no se confundan al dictarlo
+    while True:
+        cod = "".join(secrets.choice(alfabeto) for _ in range(8))
+        if not c.execute("SELECT 1 FROM client WHERE upper(invite_code) = %s", (cod,)).fetchone():
+            return cod
+
+
+def _sembrar_temas(c, client_id, creado_por=None):
+    """Una organización nueva parte con los temas de ejemplo de VoxReady (los puede editar o archivar)."""
+    for i, (slug, t) in enumerate(_CONFIG["temas"].items()):
+        minutos = int(re.search(r"\d+", t["duracion"]).group())
+        esc = c.execute("""INSERT INTO scenario (client_id, slug, template_slug, title, icon, category, audience, difficulty, estimated_minutes,
+                           summary, context, optics, optics_detail, interviewer_data, sort_order, created_by)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                        (client_id, slug, slug, t["titulo"], t["icono"], CATEGORIA[t["categoria"]], t["publico"], NIVEL[t["nivel"]], minutos,
+                         t["resumen"], t["contexto"], OPTICA[t["optica"]], t["optica_detalle"],
+                         Jsonb({k: t[k] for k in ("escena", "afectados", "consecuencia", "vocabulario")}), i, creado_por)).fetchone()
+        _poner_items(c, esc["id"], {"mensajes_clave": t["mensajes_clave"], "lineas_rojas": t["lineas_rojas"], "dossier": t["dossier"]})
+
+
+class AdminIn(BaseModel):
+    nombre: str = Field(max_length=60)
+    apellido: str = Field(max_length=60)
+    correo: str = Field(max_length=120)
+
+
+class OrganizacionIn(BaseModel):
+    nombre: str = Field(max_length=150)
+    retencion_dias: int = Field(default=30, ge=1, le=365)
+    max_voceros: Optional[int] = Field(default=None, ge=1, le=10000)
+    admin: AdminIn
+
+
+class OrganizacionCambio(BaseModel):
+    nombre: Optional[str] = Field(default=None, max_length=150)
+    estado: Optional[str] = Field(default=None, pattern="^(activa|suspendida)$")
+    max_voceros: Optional[int] = Field(default=None, ge=0, le=10000)  # 0 = sin tope
+
+
+SQL_ORGS = """
+SELECT cl.*,
+       (SELECT count(*) FROM app_user a WHERE a.client_id = cl.id AND a.role = 'spokesperson' AND a.status = 'active') AS voceros,
+       (SELECT string_agg(a.display_name || ' (' || a.email || ')', ', ') FROM app_user a WHERE a.client_id = cl.id AND a.role = 'client_admin') AS admins,
+       (SELECT count(*) FROM session s WHERE s.client_id = cl.id AND s.status = 'completed') AS sesiones,
+       (SELECT max(s.created_at) FROM session s WHERE s.client_id = cl.id) AS ultima,
+       (SELECT count(*) FROM scenario sc WHERE sc.client_id = cl.id AND sc.status = 'active') AS temas
+FROM client cl {extra} ORDER BY cl.created_at
+"""
+
+
+def _org_maestro(o):
+    return {"id": str(o["id"]), "nombre": o["name"], "estado": "activa" if o["status"] == "active" else "suspendida",
+            "codigo": o["invite_code"], "max_voceros": o["max_voceros"], "voceros": o["voceros"], "admins": o["admins"] or "",
+            "sesiones": o["sesiones"], "temas": o["temas"], "ultima": ms(o["ultima"]), "creada": ms(o["created_at"]),
+            "retencion_dias": o["retention_days"], "webhook": bool(o["webhook_enabled"] and o["webhook_url"])}
+
+
+@router.get("/api/maestro/organizaciones")
+def listar_organizaciones(u=Depends(revisor_maestro)):
+    with conexion() as c:
+        return {"organizaciones": [_org_maestro(o) for o in c.execute(SQL_ORGS.format(extra="")).fetchall()]}
+
+
+@router.post("/api/maestro/organizaciones")
+def crear_organizacion(d: OrganizacionIn, u=Depends(revisor_maestro)):
+    nombre = limpio(d.nombre, 150)
+    correo = limpio(d.admin.correo, 120).lower()
+    if len(nombre) < 2:
+        raise HTTPException(status_code=400, detail="Escribe el nombre de la organización.")
+    if not (limpio(d.admin.nombre, 60) and limpio(d.admin.apellido, 60)) or not correo_valido(correo):
+        raise HTTPException(status_code=400, detail="Escribe nombre, apellido y un correo válido para el admin.")
+    clave = secrets.token_urlsafe(9)  # contraseña temporal: se muestra UNA vez al configurador maestro
+    with conexion() as c:
+        if c.execute("SELECT 1 FROM client WHERE lower(name) = lower(%s)", (nombre,)).fetchone():
+            raise HTTPException(status_code=409, detail="Ya existe una organización con ese nombre.")
+        if c.execute("SELECT 1 FROM app_user WHERE lower(email) = %s", (correo,)).fetchone():
+            raise HTTPException(status_code=409, detail="Ya existe una cuenta con el correo del admin.")
+        o = c.execute("""INSERT INTO client (name, retention_days, retention_mode, invite_code, max_voceros)
+                         VALUES (%s, %s, 'full', %s, %s) RETURNING *""",
+                      (nombre, d.retencion_dias, _codigo_nuevo(c), d.max_voceros)).fetchone()
+        a = c.execute("""INSERT INTO app_user (client_id, email, display_name, first_name, last_name, password_hash, role)
+                         VALUES (%s, %s, %s, %s, %s, %s, 'client_admin') RETURNING id""",
+                      (o["id"], correo, f"{limpio(d.admin.nombre, 60)} {limpio(d.admin.apellido, 60)}", limpio(d.admin.nombre, 60),
+                       limpio(d.admin.apellido, 60), cifrar(clave))).fetchone()
+        _sembrar_temas(c, o["id"], a["id"])
+        fila = c.execute(SQL_ORGS.format(extra="WHERE cl.id = %s"), (o["id"],)).fetchone()
+    return {"organizacion": _org_maestro(fila), "admin": {"correo": correo, "contrasena_temporal": clave}}
+
+
+@router.put("/api/maestro/organizaciones/{oid}")
+def cambiar_organizacion(oid: str, d: OrganizacionCambio, u=Depends(revisor_maestro)):
+    with conexion() as c:
+        try:
+            o = c.execute("SELECT * FROM client WHERE id = %s", (oid,)).fetchone()
+        except Exception:
+            o = None
+        if not o:
+            raise HTTPException(status_code=404, detail="Esa organización no existe.")
+        if d.nombre is not None and len(limpio(d.nombre, 150)) >= 2:
+            c.execute("UPDATE client SET name = %s WHERE id = %s", (limpio(d.nombre, 150), oid))
+        if d.estado:
+            c.execute("UPDATE client SET status = %s WHERE id = %s", ("active" if d.estado == "activa" else "suspended", oid))
+        if d.max_voceros is not None:
+            c.execute("UPDATE client SET max_voceros = %s WHERE id = %s", (d.max_voceros or None, oid))
+        fila = c.execute(SQL_ORGS.format(extra="WHERE cl.id = %s"), (oid,)).fetchone()
+    return {"organizacion": _org_maestro(fila)}
+
+
+@router.post("/api/maestro/organizaciones/{oid}/codigo")
+def nuevo_codigo_maestro(oid: str, u=Depends(revisor_maestro)):
+    with conexion() as c:
+        c.execute("UPDATE client SET invite_code = %s WHERE id = %s", (_codigo_nuevo(c), oid))
+        fila = c.execute(SQL_ORGS.format(extra="WHERE cl.id = %s"), (oid,)).fetchone()
+    if not fila:
+        raise HTTPException(status_code=404, detail="Esa organización no existe.")
+    return {"organizacion": _org_maestro(fila)}
+
+
+@router.post("/api/organizacion/codigo")
+def nuevo_codigo_admin(u=Depends(admin_actual)):
+    """El admin cambia el código de su organización (el viejo deja de servir; las cuentas ya creadas siguen igual)."""
+    with conexion() as c:
+        c.execute("UPDATE client SET invite_code = %s WHERE id = %s", (_codigo_nuevo(c), u["client_id"]))
+        return _org(c, u["client_id"], admin=True)
+
+
+# ------------------------------------------------------------------ Webhooks (RF-12)
+# Cada organización puede indicar una URL https a la que VoxReady avisa (POST JSON) cuando:
+#   analisis.completado  terminó y se guardó el informe de una entrevista
+#   informe.revisado     una persona del equipo de VoxReady corrigió notas de un informe
+#   prueba               el admin presionó «Enviar prueba»
+# Firma: cabecera X-VoxReady-Firma: t=<segundos>,v1=<HMAC-SHA256(secreto, "<t>.<cuerpo>") en hex>.
+# El aviso no lleva la transcripción ni los comentarios: solo ids, tema, notas y fechas.
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+_ABRIR_WEBHOOK = urllib.request.build_opener(_SinRedirecciones)
+
+
+def _webhook_publico(o):
+    return {"url": o["webhook_url"] or "", "activo": bool(o["webhook_enabled"]), "secreto": o["webhook_secret"] or ""}
+
+
+def validar_url_webhook(url):
+    """https y a una dirección pública (no a la red interna de Vercel ni a localhost: evita SSRF)."""
+    try:
+        p = urllib.parse.urlsplit(url)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Esa URL no es válida.")
+    local_ok = os.getenv("WEBHOOK_PERMITIR_LOCAL") == "1"  # solo para pruebas en tu computador o Docker
+    if p.scheme != "https" and not (local_ok and p.scheme == "http"):
+        raise HTTPException(status_code=400, detail="La URL debe empezar con https://")
+    if not p.hostname or p.username or p.password:
+        raise HTTPException(status_code=400, detail="Esa URL no es válida.")
+    if local_ok:
+        return
+    try:
+        ips = {i[4][0] for i in socket.getaddrinfo(p.hostname, p.port or 443, proto=socket.IPPROTO_TCP)}
+    except OSError:
+        raise HTTPException(status_code=400, detail="No encontramos ese dominio. Revisa la URL.")
+    for ip in ips:
+        a = ipaddress.ip_address(ip.split("%")[0])
+        if a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast or a.is_unspecified:
+            raise HTTPException(status_code=400, detail="La URL apunta a una red interna: usa una dirección pública.")
+
+
+def firmar(secreto, cuerpo, t=None):
+    t = int(t or time.time())
+    return f"t={t},v1=" + hmac.new(secreto.encode(), f"{t}.".encode() + cuerpo, hashlib.sha256).hexdigest()
+
+
+def _payload(c, client_id, evento, sid):
+    o = c.execute("SELECT id, name FROM client WHERE id = %s", (client_id,)).fetchone()
+    datos = {"evento": evento, "fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "organizacion": {"id": str(o["id"]), "nombre": o["name"]}}
+    if sid:
+        s = c.execute("""SELECT s.id, s.scenario_title, s.started_at, s.finished_at, sc.slug, u.id AS uid, u.email,
+                                r.overall_score, r.rubric_version, r.version_no, r.ai_provider,
+                                (SELECT lc.status FROM labeling_case lc WHERE lc.session_id = s.id ORDER BY lc.created_at DESC LIMIT 1) AS rev
+                         FROM session s JOIN scenario sc ON sc.id = s.scenario_id JOIN app_user u ON u.id = s.user_id
+                         LEFT JOIN report r ON r.session_id = s.id AND r.is_current WHERE s.id = %s""", (sid,)).fetchone()
+        if s:
+            areas = c.execute("""SELECT a.area_key, a.score FROM area_score a JOIN report r ON r.id = a.report_id
+                                 WHERE r.session_id = %s AND r.is_current""", (sid,)).fetchall()
+            datos.update(
+                sesion={"id": str(s["id"]), "escenario": s["slug"], "titulo": s["scenario_title"],
+                        "iniciada": s["started_at"].isoformat() if s["started_at"] else None,
+                        "terminada": s["finished_at"].isoformat() if s["finished_at"] else None},
+                vocero={"id": str(s["uid"]), "correo": s["email"]},
+                informe={"nota_global": float(s["overall_score"]) if s["overall_score"] is not None else None,
+                         "areas": {a["area_key"]: float(a["score"]) if a["score"] is not None else None for a in areas},
+                         "version": s["version_no"], "rubrica": s["rubric_version"],
+                         "revisado_por_persona": s["ai_provider"] == "revision_humana",
+                         "revision_pendiente": s["rev"] == "pending"})
+    return datos
+
+
+def avisar_webhook(client_id, evento, sid=None, forzar=False):
+    """Envía el aviso (máx. 4 s) y lo registra. Nunca lanza error: si falla, queda anotado para el admin."""
+    if not client_id:
+        return None
+    try:
+        with conexion() as c:
+            o = c.execute("SELECT * FROM client WHERE id = %s", (client_id,)).fetchone()
+            if not o or not o["webhook_url"] or not (o["webhook_enabled"] or forzar):
+                return None
+            id_entrega = str(c.execute("SELECT gen_random_uuid() AS g").fetchone()["g"])
+            datos = {"id_entrega": id_entrega, **_payload(c, client_id, evento, sid)}
+        cuerpo = json.dumps(datos, ensure_ascii=False).encode()
+        req = urllib.request.Request(o["webhook_url"], data=cuerpo, method="POST", headers={
+            "Content-Type": "application/json", "User-Agent": f"VoxReady-Webhook/{_CONFIG['version']}",
+            "X-VoxReady-Evento": evento, "X-VoxReady-Entrega": id_entrega,
+            "X-VoxReady-Firma": firmar(o["webhook_secret"] or "", cuerpo)})
+        t0, codigo, error = time.time(), None, None
+        try:
+            validar_url_webhook(o["webhook_url"])  # se revisa de nuevo: el dominio pudo cambiar de IP
+            with _ABRIR_WEBHOOK.open(req, timeout=4) as r:
+                codigo = r.status
+        except urllib.error.HTTPError as e:
+            codigo, error = e.code, f"El servidor respondió {e.code}"
+        except HTTPException as e:
+            error = e.detail
+        except Exception as e:
+            error = ("No respondió en 4 s" if "timed out" in str(e) else "No se pudo conectar: " + str(e))[:300]
+        ok = codigo is not None and 200 <= codigo < 300
+        with conexion() as c:
+            c.execute("""INSERT INTO webhook_delivery (id, client_id, event, session_id, url, status_code, ok, error, duration_ms)
+                         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                      (id_entrega, client_id, evento, sid, o["webhook_url"][:500], codigo, ok, error, int((time.time() - t0) * 1000)))
+        return {"ok": ok, "codigo": codigo, "error": error, "id_entrega": id_entrega}
+    except Exception as e:
+        print("Webhook: no se pudo procesar el aviso:", repr(e)[:200])
+        return None
+
+
+class WebhookIn(BaseModel):
+    url: str = Field(default="", max_length=500)
+    activo: bool = False
+    nuevo_secreto: bool = False
+
+
+@router.put("/api/organizacion/webhook")
+def guardar_webhook(d: WebhookIn, u=Depends(admin_actual)):
+    url = (d.url or "").strip()
+    if url:
+        validar_url_webhook(url)
+    elif d.activo:
+        raise HTTPException(status_code=400, detail="Escribe la URL a la que avisamos.")
+    with conexion() as c:
+        o = c.execute("SELECT * FROM client WHERE id = %s", (u["client_id"],)).fetchone()
+        secreto = o["webhook_secret"]
+        if d.nuevo_secreto or (url and not secreto):
+            secreto = "whsec_" + secrets.token_urlsafe(24)
+        c.execute("UPDATE client SET webhook_url = %s, webhook_enabled = %s, webhook_secret = %s WHERE id = %s",
+                  (url or None, bool(url and d.activo), secreto, u["client_id"]))
+        return _org(c, u["client_id"], admin=True)
+
+
+@router.post("/api/organizacion/webhook/prueba")
+def probar_webhook(u=Depends(admin_actual)):
+    r = avisar_webhook(u["client_id"], "prueba", forzar=True)
+    if r is None:
+        raise HTTPException(status_code=400, detail="Primero guarda una URL.")
+    return r
+
+
+@router.get("/api/organizacion/webhook/envios")
+def envios_webhook(u=Depends(admin_actual)):
+    with conexion() as c:
+        filas = c.execute("""SELECT id, event, status_code, ok, error, duration_ms, created_at FROM webhook_delivery
+                             WHERE client_id = %s ORDER BY created_at DESC LIMIT 20""", (u["client_id"],)).fetchall()
+    return {"envios": [{"id": str(f["id"]), "evento": f["event"], "codigo": f["status_code"], "ok": f["ok"], "error": f["error"],
+                        "ms": f["duration_ms"], "fecha": ms(f["created_at"])} for f in filas]}

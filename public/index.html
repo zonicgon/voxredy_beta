@@ -464,7 +464,7 @@
 
   /* ---------- Al imprimir / guardar PDF: solo los resultados ---------- */
   @media print {
-    #modal-beta, #modal-diagnostico, #modal-mis { display: none !important; }
+    #modal-beta, #modal-diagnostico, #modal-mis, #modal-leccion { display: none !important; }
     #boton-descargar { display: none !important; }
     body { background: white; }
     body * { visibility: hidden; }
@@ -621,6 +621,72 @@
   body[data-rol="admin"] #nav-vocero, body[data-rol="admin"] .solo-vocero { display: none !important; }
   body[data-rol="admin"] #ia-estado, body[data-rol="admin"] #pasos { display: none !important; }
   body[data-vista="panel"] #vista-panel, body[data-vista="tema"] #vista-tema, body[data-vista="retencion"] #vista-retencion { display: block; }
+  /* ---------- v60: configurador maestro · revisión humana (RF-10) ---------- */
+  body:not([data-rol="revisor"]) #nav-revisor { display: none; }
+  body[data-rol="revisor"] #nav-vocero, body[data-rol="revisor"] .solo-vocero { display: none !important; }
+  body[data-rol="revisor"] #ia-estado, body[data-rol="revisor"] #pasos { display: none !important; }
+  body[data-vista="revision"] #vista-revision, body[data-vista="caso"] #vista-caso { display: block; }
+  body[data-vista="organizaciones"] #vista-organizaciones, body[data-vista="rubrica"] #vista-rubrica,
+  body[data-vista="integraciones"] #vista-integraciones { display: block; }
+  .navitem .contador { margin-left: auto; font-size: 11px; font-weight: 700; background: var(--accent); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .navitem .contador:empty { display: none; }
+  .badge.rev-low_confidence { color: #a14b3a; border-color: #e5b3a8; }
+  .badge.rev-borderline { color: #8a6100; border-color: #e6cf8f; }
+  .badge.rev-random { color: var(--muted); }
+  .caso-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 960px) { .caso-grid { grid-template-columns: 1fr; } }
+  .caso-motivos { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink); }
+  .caso-transcripcion { max-height: 560px; overflow-y: auto; font-size: 13.5px; line-height: 1.5; }
+  .caso-transcripcion p { margin: 0 0 8px; }
+  .caso-area { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .caso-area.cambiada { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .caso-area .cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .caso-area .cab b { font-size: 14.5px; }
+  .caso-area .ia { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  .caso-area .coment-ia { font-size: 12.5px; color: var(--muted); margin: 6px 0 8px; line-height: 1.45; }
+  .caso-area .fila-nota { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .caso-area input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+  .caso-area input[type="number"] { width: 76px; }
+  .caso-area .campo-com { margin-top: 8px; }
+  .aviso-revision { border-left: 5px solid var(--accent); background: var(--soft); border-radius: 8px; padding: 12px 16px; font-size: 14px; line-height: 1.5; }
+  .aviso-revision ul { margin: 6px 0 0; padding-left: 18px; }
+  /* ---------- v61: microlecciones, organizaciones, integraciones, configurador maestro ---------- */
+  #modal-leccion { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(15,30,45,0.65); align-items: center; justify-content: center; padding: 20px; }
+  #leccion-cuerpo h2 { margin: 2px 0 8px; font-size: 21px; color: var(--ink); }
+  #leccion-cuerpo h3 { margin: 16px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  #leccion-cuerpo p, #leccion-cuerpo li { font-size: 14.5px; line-height: 1.55; color: var(--ink); }
+  #leccion-cuerpo ol, #leccion-cuerpo ul { padding-left: 20px; margin: 4px 0; }
+  .leccion-meta { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .leccion-validacion { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 10px; border: 1px solid #e6cf8f; color: #8a6100; margin-bottom: 6px; }
+  .leccion-validacion.ok { border-color: #9fd3b6; color: #1e7a4f; }
+  .leccion-objetivo { background: var(--soft); border-radius: 8px; padding: 10px 12px; }
+  .leccion-ejemplo { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; font-size: 14px; }
+  .leccion-ejemplo .preg { font-weight: 600; }
+  .leccion-ejemplo .antes { color: #a14b3a; }
+  .leccion-ejemplo .despues { color: #1e7a4f; }
+  .leccion-check li { list-style: "☐  "; }
+  .leccion-fuentes a { color: var(--accent); }
+  .leccion-boton { margin-top: 8px; font-size: 13px; }
+  #inicio-lecciones { display: grid; gap: 8px; }
+  .leccion-item { text-align: left; border: 1px solid var(--line); background: var(--panel, transparent); border-radius: 10px; padding: 10px 12px; cursor: pointer; display: grid; gap: 2px; color: var(--ink); font: inherit; }
+  .leccion-item:hover { border-color: var(--accent); }
+  .leccion-item .t { font-weight: 600; font-size: 14px; }
+  .leccion-item .m { font-size: 12px; color: var(--muted); }
+  .leccion-item.sugerida { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .codigo-org { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .codigo-org .codigo { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 700; letter-spacing: 3px; color: var(--accent); }
+  .secreto { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; word-break: break-all; background: var(--soft); padding: 6px 8px; border-radius: 6px; }
+  pre.ejemplo-json { background: var(--soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; overflow-x: auto; color: var(--ink); }
+  .clave-temporal { border: 2px dashed var(--accent); border-radius: 10px; padding: 12px 14px; margin: 10px 0; font-size: 14px; }
+  .pesos-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 700px) { .pesos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pesos-grid input, .rubrica-campos input { width: 100%; }
+  .rubrica-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+  .solo-bd-aviso { display: none; }
+  body:not(.bd-remota) .solo-bd-aviso { display: block; }
+  body:not(.bd-remota) .requiere-bd { display: none !important; }
+  #boton-finalizar { margin-top: 8px; font-size: 13px; }
+  .area-final .revisor { margin-top: 8px; font-size: 12.5px; line-height: 1.45; border-top: 1px dashed var(--line); padding-top: 6px; }
   .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
   .fila-titulo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
   .fila-titulo .btn { margin-left: auto; }
@@ -764,7 +830,7 @@
     .app { flex-direction: column; }
     .sidebar { display: flex !important; width: auto; height: auto; position: static; overflow-x: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); gap: 4px; }
     .sidebar .brand, .sidebar .role { display: none; }
-    #nav-vocero, #nav-admin { display: contents; } /* v59: los ítems quedan en una sola fila deslizable */
+    #nav-vocero, #nav-admin, #nav-revisor { display: contents; } /* v59: los ítems quedan en una sola fila deslizable */
     .navitem { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; padding: 8px 12px; }
     .navitem.active { border-bottom-color: var(--accent); }
     .topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 12px; }
@@ -813,6 +879,9 @@
         <div class="login-field"><label for="registro-apellido">Apellido</label>
           <input class="login-input" type="text" id="registro-apellido" maxlength="60" autocomplete="family-name" placeholder="Torres" /></div>
       </div>
+      <div class="login-field"><label for="registro-codigo">Código de invitación de tu organización</label>
+        <input class="login-input" type="text" id="registro-codigo" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Te lo da el admin de tu organización" />
+        <div class="login-ayuda solo-maqueta" style="font-size:12px;color:#6b7c8f;margin-top:4px;">En esta maqueta, el código es <b>VOXDEMO</b>.</div></div>
       <div class="login-field"><label for="registro-correo">Correo electrónico</label>
         <input class="login-input" type="email" id="registro-correo" autocomplete="email" placeholder="tu@empresa.com" /></div>
       <div class="login-field"><label for="registro-contrasena">Contraseña</label>
@@ -888,7 +957,7 @@
         <img src="VoxReady_logo.png" alt="VoxReady" style="height:34px;display:block;" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
         <span class="logo" style="display:none;">Vox<span>Ready</span></span>
       </span>
-      <p><span class="version" id="version-app">v59</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
+      <p><span class="version" id="version-app">v61</span> · Beta · <span class="modo-bd" id="modo-bd">…</span></p>
     </div>
     <div id="nav-vocero">
     <div class="role">Usuario final (vocero)</div>
@@ -904,6 +973,13 @@
     <div class="navitem" data-vista="panel"><span class="n">1</span> Panel del cliente</div>
     <div class="navitem" data-vista="tema"><span class="n">2</span> Editor de tema</div>
     <div class="navitem" data-vista="retencion"><span class="n">3</span> Política de retención</div>
+    <div class="navitem" data-vista="integraciones"><span class="n">4</span> Integraciones (webhooks)</div>
+    </div>
+    <div id="nav-revisor">
+    <div class="role">Configurador maestro (VoxReady)</div>
+    <div class="navitem" data-vista="organizaciones"><span class="n">1</span> Organizaciones</div>
+    <div class="navitem" data-vista="rubrica"><span class="n">2</span> Rúbrica y microlecciones</div>
+    <div class="navitem" data-vista="revision"><span class="n">3</span> Revisión humana <span class="contador" id="rev-contador"></span></div>
     </div>
     <div class="role">Beta (lo que ya construimos)</div>
     <div class="navitem" data-vista="herramientas"><span class="n">★</span> Diagnóstico, entrevistas y más</div>
@@ -935,13 +1011,12 @@
           </div>
         </div>
         <div class="card" style="width:300px;max-width:100%;">
-          <div class="label">Microlecciones (teoría + ejemplo)</div>
-          <details class="micro"><summary>Mensajes puente</summary><p>Cuando la pregunta te lleva a un terreno incómodo, reconoce brevemente y vuelve a tu mensaje clave: «Entiendo la preocupación. Lo más importante ahora es que…». No ignores la pregunta: puentea desde ella.</p></details>
-          <details class="micro"><summary>Preguntas hostiles</summary><p>Respira antes de responder, no repitas la acusación con tus palabras y responde primero con un dato verificable. Si no sabes algo, dilo y explica cuándo lo sabrás: evadir pesa más que admitir un vacío.</p></details>
-          <details class="micro"><summary>Lenguaje no verbal</summary><p>Mantén la mirada en la cámara en los momentos difíciles, voz firme y pausas cortas. Los gestos tensos o desviar la mirada al hablar de las personas afectadas restan empatía percibida.</p></details>
+          <div class="label">Microlecciones (5 min)</div>
+          <div class="legend" style="margin:-2px 0 10px;">Una por cada área que se evalúa. Arriba, la de tu área más débil.</div>
+          <div id="inicio-lecciones"></div>
         </div>
       </div>
-      <div class="note"><b>Nota:</b> el botón «Practicar» es la acción principal. Las microlecciones son un texto de ejemplo (placeholder) que debe validar un experto.</div>
+      <div class="note"><b>Nota:</b> el botón «Practicar» es la acción principal. Las microlecciones están redactadas a partir de fuentes de comunicación de crisis (CDC CERC, V. Covello, AAAS) y muestran si ya las validó una persona experta.</div>
     </section>
 
     <!-- ===== Elegir escenario ===== -->
@@ -990,6 +1065,14 @@
     <!-- ===== v56: Admin del cliente · a1 Panel del cliente ===== -->
     <section id="vista-panel" class="vista">
       <div class="grid4" id="panel-stats"></div>
+      <div class="card codigo-org" id="panel-codigo">
+        <div><div class="label" style="margin:0;">Código de invitación de tu organización</div>
+          <div class="legend">Dáselo a tus voceros: lo escriben al crear su cuenta y quedan en tu organización.</div></div>
+        <span class="codigo" id="panel-codigo-valor">–</span>
+        <button type="button" class="btn" id="panel-codigo-copiar">Copiar</button>
+        <button type="button" class="btn requiere-bd" id="panel-codigo-nuevo">Generar otro</button>
+        <span class="legend" id="panel-codigo-aviso"></span>
+      </div>
       <div class="fila-titulo"><div class="label" style="margin:0;">Temas configurados</div><button type="button" class="btn pri" id="boton-nuevo-tema">+ Nuevo tema</button></div>
       <div class="tabla-scroll"><table class="wf" id="tabla-temas"></table></div>
       <div class="fila-titulo" style="margin-top:22px;"><div class="label" style="margin:0;">Voceros</div></div>
@@ -1077,6 +1160,147 @@
       <div class="note"><b>Nota:</b> el borrado por vencimiento y a solicitud son funciones de primera clase, no ajustes ocultos: lo exige el tratamiento de datos personales y biométricos.</div>
     </section>
 
+    <!-- ===== v60: Configurador maestro · m3 Revisión humana de casos de baja confianza (RF-10 / RNF-08) ===== -->
+    <section id="vista-revision" class="vista">
+      <div class="grid4" id="rev-stats"></div>
+      <div class="fila-titulo"><div class="pills-elegir" id="rev-filtro" data-opciones="Pendientes|Revisados|Todos"></div></div>
+      <div class="tabla-scroll"><table class="wf" id="tabla-revision"></table></div>
+      <p class="estado" id="rev-aviso"></p>
+      <div class="note"><b>Cómo llegan los casos:</b> al guardar cada informe, el código (no la IA) lo manda aquí si
+        <b>(1)</b> un área quedó sin datos o se midió en malas condiciones (baja confianza),
+        <b>(2)</b> la nota global quedó pegada a un límite de nivel (2,5 o 3,5), o
+        <b>(3)</b> sale en la muestra al azar de control de calidad (<span id="rev-muestra">10</span> % de los informes normales).
+        Ves al vocero con un seudónimo: para revisar no hace falta saber quién es. Si corriges una nota, el vocero ve la versión corregida
+        y la de la IA queda guardada.</div>
+    </section>
+
+    <section id="vista-caso" class="vista">
+      <div class="fila-botones" style="margin:0 0 12px;"><button type="button" class="btn" id="caso-volver">← Volver a la cola</button></div>
+      <div class="card" id="caso-cabecera" style="margin-bottom:14px;"></div>
+      <div class="caso-grid">
+        <div class="card">
+          <div class="label">La entrevista</div>
+          <div class="legend" id="caso-resumen-ia"></div>
+          <div class="caso-transcripcion" id="caso-transcripcion"></div>
+        </div>
+        <div class="card">
+          <div class="label">Notas por área</div>
+          <div class="legend" style="margin-bottom:10px;">Parte de la nota de la IA. Cambia solo lo que no corresponda y explica por qué: el vocero ve tu comentario.</div>
+          <div id="caso-areas"></div>
+          <label class="label" for="caso-comentario">Comentario general para el vocero (opcional)</label>
+          <textarea id="caso-comentario" class="campo" maxlength="1000" rows="3" placeholder="Ej.: Revisé la entrevista completa; la nota de Expresión estaba alta para lo tenso que se te ve."></textarea>
+          <div class="fila-botones">
+            <button type="button" class="btn" id="caso-confirmar">Confirmar las notas de la IA</button>
+            <button type="button" class="btn pri" id="caso-guardar">Guardar corrección</button>
+          </div>
+          <p class="estado" id="caso-aviso"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== v61: Admin · Integraciones (webhooks, RF-12) ===== -->
+    <section id="vista-integraciones" class="vista">
+      <div class="note solo-bd-aviso">Los webhooks necesitan la base de datos: en esta maqueta del navegador no hay un servidor que envíe los avisos.</div>
+      <div class="card requiere-bd" style="margin-bottom:14px;">
+        <div class="label">Avisar a otro sistema cuando termina un análisis</div>
+        <div class="legend">VoxReady hace un <b>POST</b> con un JSON a tu URL cuando termina el informe de una entrevista y cuando una persona corrige notas. Sirve para conectar tu intranet, tu LMS, Zapier o Make.</div>
+        <label class="label" for="wh-url">URL (https)</label>
+        <input type="url" id="wh-url" class="campo" maxlength="500" placeholder="https://tu-sistema.cl/voxready/webhook" />
+        <label class="opcion-radio" style="margin-top:8px;"><input type="checkbox" id="wh-activo" /> Activado</label>
+        <div class="label">Secreto para verificar la firma</div>
+        <div class="secreto" id="wh-secreto">Se genera al guardar la URL.</div>
+        <div class="fila-botones">
+          <button type="button" class="btn pri" id="wh-guardar">Guardar</button>
+          <button type="button" class="btn" id="wh-probar">Enviar prueba</button>
+          <button type="button" class="btn" id="wh-secreto-nuevo">Generar otro secreto</button>
+        </div>
+        <p class="estado" id="wh-aviso"></p>
+      </div>
+      <div class="card requiere-bd" style="margin-bottom:14px;">
+        <div class="label">Últimos avisos enviados</div>
+        <div class="tabla-scroll"><table class="wf" id="tabla-envios" style="margin-top:8px;"></table></div>
+      </div>
+      <div class="card requiere-bd">
+        <div class="label">Qué recibe tu sistema</div>
+        <div class="legend">Cabeceras: <code>X-VoxReady-Evento</code> (analisis.completado · informe.revisado · prueba), <code>X-VoxReady-Entrega</code> (id único, para no procesar dos veces) y
+          <code>X-VoxReady-Firma: t=&lt;segundos&gt;,v1=&lt;HMAC-SHA256&gt;</code>, calculada con tu secreto sobre <code>"&lt;t&gt;." + cuerpo</code>. Verifica la firma y rechaza avisos con más de 5 minutos.
+          El aviso no incluye la transcripción ni los comentarios: solo ids, tema, notas y fechas. Si tu servidor no responde en 4 segundos, queda registrado como fallido.</div>
+        <pre class="ejemplo-json">{
+  "id_entrega": "6f1c…", "evento": "analisis.completado", "fecha": "2026-11-26T14:03:11+00:00",
+  "organizacion": { "id": "…", "nombre": "Tu organización" },
+  "sesion": { "id": "…", "escenario": "derrame", "titulo": "Derrame químico…", "iniciada": "…", "terminada": "…" },
+  "vocero": { "id": "…", "correo": "vocero@tu-empresa.cl" },
+  "informe": { "nota_global": 3.4, "areas": { "expression": 3.7, "voice_tone": 3.1, "coherence": 3.2, "empathy": 3.6 },
+               "version": 1, "rubrica": "app-61/r0", "revisado_por_persona": false, "revision_pendiente": true }
+}</pre>
+      </div>
+    </section>
+
+    <!-- ===== v61: Configurador maestro · m1 Organizaciones (RNF-07) ===== -->
+    <section id="vista-organizaciones" class="vista">
+      <div class="note solo-bd-aviso">Crear organizaciones necesita la base de datos. En esta maqueta del navegador hay una sola organización (código <b>VOXDEMO</b>).</div>
+      <div class="card requiere-bd" style="margin-bottom:14px;">
+        <div class="label">Nueva organización</div>
+        <div class="legend">Se crea con los 3 temas de ejemplo, su código de invitación y su primer admin (con una contraseña temporal que se muestra una sola vez).</div>
+        <div class="rubrica-campos">
+          <div><label class="label" for="org-nombre">Nombre</label><input type="text" id="org-nombre" class="campo" maxlength="150" placeholder="Minera Los Andes" /></div>
+          <div><label class="label" for="org-dias">Retención (días)</label><input type="number" id="org-dias" class="campo" min="1" max="365" value="30" /></div>
+          <div><label class="label" for="org-cupo">Tope de voceros (opcional)</label><input type="number" id="org-cupo" class="campo" min="1" max="10000" placeholder="Sin tope" /></div>
+        </div>
+        <div class="rubrica-campos">
+          <div><label class="label" for="org-admin-nombre">Nombre del admin</label><input type="text" id="org-admin-nombre" class="campo" maxlength="60" /></div>
+          <div><label class="label" for="org-admin-apellido">Apellido del admin</label><input type="text" id="org-admin-apellido" class="campo" maxlength="60" /></div>
+          <div><label class="label" for="org-admin-correo">Correo del admin</label><input type="email" id="org-admin-correo" class="campo" maxlength="120" /></div>
+        </div>
+        <div class="fila-botones"><button type="button" class="btn pri" id="org-crear">Crear organización</button></div>
+        <p class="estado" id="org-aviso"></p>
+        <div id="org-clave"></div>
+      </div>
+      <div class="tabla-scroll requiere-bd"><table class="wf" id="tabla-orgs"></table></div>
+      <div class="note"><b>Aislamiento (RNF-07):</b> cada organización ve solo sus temas, voceros y entrevistas. Un vocero entra a la organización del código que escribe al crear su cuenta. Suspender una organización bloquea el acceso de todas sus cuentas sin borrar datos.</div>
+    </section>
+
+    <!-- ===== v61: Configurador maestro · m2 Rúbrica y microlecciones ===== -->
+    <section id="vista-rubrica" class="vista">
+      <div class="note solo-bd-aviso">Cambiar la rúbrica necesita la base de datos. En esta maqueta se usan los valores por defecto.</div>
+      <div class="card requiere-bd" style="margin-bottom:14px;">
+        <div class="label">Pesos de la nota global</div>
+        <div class="legend">Cuánto pesa cada área en la nota global. Se ajustan para sumar 100 %. Cada informe guarda la versión de rúbrica con que se calculó.</div>
+        <div class="pesos-grid" id="rub-pesos"></div>
+        <div class="legend" id="rub-suma"></div>
+        <div class="label" style="margin-top:14px;">Reglas</div>
+        <div class="rubrica-campos">
+          <div><label class="label" for="rub-freno">Freno: si Coherencia es menor que</label><input type="number" id="rub-freno" class="campo" min="0" max="5" step="0.1" /></div>
+          <div><label class="label" for="rub-margen">…la nota global no supera Coherencia +</label><input type="number" id="rub-margen" class="campo" min="0" max="2" step="0.1" /></div>
+          <div><label class="label" for="rub-umbral">Área «a trabajar» si su nota es menor que</label><input type="number" id="rub-umbral" class="campo" min="1" max="5" step="0.1" /></div>
+          <div><label class="label" for="rub-muestra">Revisión humana al azar (%)</label><input type="number" id="rub-muestra" class="campo" min="0" max="100" step="1" /></div>
+          <div><label class="label" for="rub-rev-margen">«En el límite»: ± de 2,5 y del umbral</label><input type="number" id="rub-rev-margen" class="campo" min="0" max="0.5" step="0.05" /></div>
+        </div>
+        <label class="label" for="rub-nota">Motivo del cambio (queda registrado)</label>
+        <input type="text" id="rub-nota" class="campo" maxlength="300" placeholder="Ej.: validación con 10 voceros reales" />
+        <div class="fila-botones">
+          <button type="button" class="btn pri" id="rub-guardar">Guardar rúbrica</button>
+          <button type="button" class="btn" id="rub-defecto">Volver a los valores por defecto</button>
+        </div>
+        <p class="estado" id="rub-aviso"></p>
+      </div>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="label">Patrón maestro de vocería (lo que evalúa el juez de contenido)</div>
+        <ul class="legend" style="padding-left:18px;margin:4px 0;">
+          <li><b>Mensajes clave y líneas rojas</b> de cada tema (los define el admin del cliente). El código verifica las citas del juez y aplica topes: una línea roja cruzada deja la Disciplina de mensaje en 1,5 o menos.</li>
+          <li><b>Seis principios CERC</b>: ser primero, acertar, ser creíble, expresar empatía, promover la acción y mostrar respeto.</li>
+          <li><b>Plantillas de Covello</b>: 27/9/3, regla de tres, sé / no sé / estoy haciendo, y puentes para volver al mensaje.</li>
+          <li><b>Voz e imagen</b> se comparan con la calibración de cada persona y, si la medición es poco fiable, no restan puntos.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="label">Validación experta de las microlecciones (RF-09)</div>
+        <div class="legend">Registra quién revisó cada microlección. Hasta entonces, el vocero la ve como «pendiente de validación experta».</div>
+        <div class="tabla-scroll"><table class="wf" id="tabla-lecciones" style="margin-top:8px;"></table></div>
+        <p class="estado" id="lec-aviso"></p>
+      </div>
+    </section>
+
     <!-- ===== Herramientas de la beta (lo que pusimos nosotros) ===== -->
     <section id="vista-herramientas" class="vista">
       <div class="grid3">
@@ -1098,13 +1322,14 @@
       <div class="entrev-video">
       <span class="tag-video">Entrevistador IA</span>
       <div class="entrev-cuerpo">
-        <div class="entrev-avatar" id="entrev-avatar">AM</div>
-        <div class="entrev-nombre">Andrés Molina</div>
-        <div class="entrev-medio">Periodista · Panorama Regional</div>
+        <div class="entrev-avatar" id="entrev-avatar" aria-hidden="true">🎙</div>
+        <div class="entrev-nombre">Periodista</div>
+        <div class="entrev-medio">Entrevista en vivo</div>
         <div class="entrev-estado" id="entrev-estado"><span class="ondas"><i></i><i></i><i></i><i></i></span><span id="entrev-estado-txt">En espera</span></div>
       </div>
       </div>
       <p class="estado">Las preguntas se leen en voz alta y aparecen abajo como subtítulo.</p>
+      <button type="button" class="btn" id="boton-finalizar" disabled>⏹ Finalizar entrevista</button>
     </aside>
 
     <!-- Columna izquierda: cámara (aparece al conceder el permiso) -->
@@ -1150,7 +1375,8 @@
             organización (hoy <span class="dias-retencion">30</span> días) y puedo verlas o borrarlas en «Mis entrevistas».
             <span class="solo-maqueta">En esta versión de prueba, mi cuenta se guarda en este navegador.</span> Si uso el botón
             de hablar, el audio de esa respuesta se envía al servidor para convertirlo
-            en texto (Whisper, en Groq) y no se guarda en ningún lado.
+            en texto (Whisper, en Groq) y no se guarda en ningún lado. Para controlar la calidad, una persona del
+            equipo de VoxReady puede revisar mi evaluación sin ver mi nombre y corregir las notas; si cambia algo, lo veo en mi informe.
           </label>
         </div>
 
@@ -1318,6 +1544,16 @@
   </div>
 </div>
 
+<!-- v61: microlección -->
+<div id="modal-leccion" role="dialog" aria-modal="true" aria-labelledby="leccion-titulo">
+  <div class="modal-caja">
+    <div class="modal-cuerpo" id="leccion-cuerpo"></div>
+    <div class="modal-pie diag-pie">
+      <button type="button" id="leccion-cerrar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ Ventana de bienvenida (edita los textos aquí) ============ -->
 <div id="modal-beta" role="dialog" aria-modal="true" aria-labelledby="modal-beta-titulo">
   <div class="modal-caja">
@@ -1374,6 +1610,12 @@
     if (c.state !== "running") c.resume().catch(() => {});
     return c;
   }
+  // v61: cerrar dos veces un AudioContext rechaza una promesa (error en consola): se cierra una sola vez y sin errores
+  function cerrarAudioCtx(c) {
+    const i = contextosAudio.indexOf(c);
+    if (i >= 0) contextosAudio.splice(i, 1);
+    if (c && c.state !== "closed") { try { c.close().catch(() => {}); } catch (e) { /* nada */ } }
+  }
   function despertarAudio() {
     contextosAudio.forEach((c) => { if (c.state === "suspended" || c.state === "interrupted") c.resume().catch(() => {}); });
   }
@@ -1392,7 +1634,7 @@
     const CLAVE = "voxready_bd_v1";
     const CLAVE_SESION_ACTIVA = "voxready_sesion"; // id del usuario con la sesión abierta (en la base real: un token)
     const TABLAS = ["organization", "app_user", "scenario", "scenario_item", "session", "report", "area_score",
-                    "agenda", "deletion_request", "password_reset"];
+                    "agenda", "deletion_request", "password_reset", "labeling_case", "labeling_correction"];
     const ORG_DEMO = "org_demo";
     const LIMITES = { titulo: 80, contexto: 1500, item: 220, dossier: 300, maxItems: 8, maxDossier: 10 };
     let db = null;
@@ -1440,6 +1682,58 @@
     function usuarioFila() { const id = idActivo(); return db.app_user.find((u) => u.id === id) || null; }
     function exigirUsuario() { const u = usuarioFila(); if (!u) throw error("Tu sesión se cerró. Vuelve a iniciar sesión."); return u; }
     function exigirAdmin() { const u = exigirUsuario(); if (u.rol !== "admin") throw error("Solo el administrador del cliente puede hacer esto."); return u; }
+    // v60: reglas de la revisión humana (iguales a base_datos.py) y la fórmula de la nota global (igual a app.py)
+    const MUESTRA_AL_AZAR = 0.10, LIMITES_NIVEL = [2.5, 3.5], MARGEN_LIMITE = 0.15;
+    const RAZON_TEXTO = { low_confidence: "Baja confianza", borderline: "En el límite", random: "Muestra al azar" };
+    const CLAVE_AREA = { "Expresión": "expression", "Tono de voz": "voice_tone", "Coherencia": "coherence", "Empatía": "empathy" };
+    const NOMBRE_AREA = Object.fromEntries(Object.entries(CLAVE_AREA).map(([k, v]) => [v, k]));
+    const PESOS_GLOBAL = { "Coherencia": 0.40, "Empatía": 0.25, "Tono de voz": 0.175, "Expresión": 0.175 };
+    function seudonimo(id) { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(16).toUpperCase().padStart(4, "0").slice(-4); }
+    function motivosRevision(final, alAzar) {
+      final = final || {};
+      const poco = [];
+      (final.areas || []).forEach((a) => {
+        if (!a || !a.nombre) return;
+        if (a.puntaje == null) poco.push(`${a.nombre}: sin datos`);
+        else if (a.fiabilidad === "baja" || a.fiabilidad === "parcial") poco.push(`${a.nombre}: medida en malas condiciones (calibración, luz o ruido)`);
+      });
+      if (Array.isArray(final.fuentes_disponibles) && !final.fuentes_disponibles.includes("contenido")) poco.push("No hubo evaluación de lo que dijo el vocero");
+      if (poco.length) return ["low_confidence", poco];
+      const g = final.puntaje_global != null ? Math.round(Number(final.puntaje_global) * 10) / 10 : null;
+      if (g != null) {
+        for (const lim of LIMITES_NIVEL) if (Math.abs(g - lim) <= MARGEN_LIMITE + 1e-9) return ["borderline", [`La nota global (${g.toFixed(1)}) quedó en el límite de nivel ${lim.toFixed(1)}`]];
+        if ((alAzar == null ? Math.random() : alAzar) < MUESTRA_AL_AZAR) return ["random", ["Muestra al azar para control de calidad"]];
+      }
+      return [null, []];
+    }
+    function aplicarCorreccion(f, areasRevisadas) {
+      (f.areas || []).forEach((a) => {
+        const rv = areasRevisadas.find((x) => NOMBRE_AREA[x.clave] === a.nombre);
+        if (!rv) return;
+        const nota = Math.round(Math.max(0, Math.min(5, Number(rv.nota))) * 10) / 10;
+        if (a.puntaje == null || Math.abs(Number(a.puntaje) - nota) >= 0.05) { a.puntaje_ia = a.puntaje; a.puntaje = nota; a.revisado = true; }
+        if (rv.comentario && rv.comentario.trim()) a.comentario_revisor = limpiar(rv.comentario, 1000);
+      });
+      const con = (f.areas || []).filter((a) => a.puntaje != null);
+      f.topes_aplicados = (f.topes_aplicados || []).filter((t) => !String(t).startsWith("La nota global se limitó"));
+      if (con.length) {
+        const tot = con.reduce((x, a) => x + (PESOS_GLOBAL[a.nombre] || 0.25), 0);
+        let nota = con.reduce((x, a) => x + a.puntaje * (PESOS_GLOBAL[a.nombre] || 0.25), 0) / tot;
+        const coh = (con.find((a) => a.nombre === "Coherencia") || {}).puntaje;
+        if (coh != null && coh < 2.0 && nota > coh + 0.5) {
+          nota = coh + 0.5;
+          f.topes_aplicados.push(`La nota global se limitó a ${nota.toFixed(1)}/5 porque lo que dijiste (Coherencia ${coh}/5) no sostiene la entrevista: en una crisis, verse o sonar bien no compensa un mensaje que falla.`);
+        }
+        f.puntaje_global = Math.round(nota * 10) / 10;
+      }
+      const ejercicios = Object.fromEntries((f.areas_a_trabajar || []).map((a) => [a.nombre, a.ejercicio]));
+      const orden = con.filter((a) => a.fiabilidad !== "baja").sort((a, b) => a.puntaje - b.puntaje);
+      let bajas = orden.filter((a) => a.puntaje < 3.5);
+      if (!bajas.length && orden.length && orden[0].puntaje < 4.5) bajas = [orden[0]];
+      f.areas_a_trabajar = bajas.map((a) => ({ nombre: a.nombre, puntaje: a.puntaje, fuentes: a.fuentes || [], ejercicio: ejercicios[a.nombre] || "",
+        nivel: a.puntaje < 2.5 ? "Prioridad alta" : a.puntaje < 3.5 ? "Por reforzar" : "Afinar detalles" }));
+    }
+    function exigirRevisor() { const u = exigirUsuario(); if (u.rol !== "revisor") throw error("Solo el equipo revisor de VoxReady puede revisar informes."); return u; }
     function org(id) { return db.organization.find((o) => o.id === id) || db.organization[0]; }
 
     // ---- Apertura: crea la base, siembra las cuentas demo y migra lo que estaba guardado con el formato antiguo
@@ -1518,6 +1812,9 @@
       db.session = db.session.filter((s) => !ids.has(s.id));
       db.report = db.report.filter((r) => !ids.has(r.session_id));
       db.area_score = db.area_score.filter((a) => !informes.has(a.report_id));
+      const casos = new Set(db.labeling_case.filter((c) => ids.has(c.session_id)).map((c) => c.id));
+      db.labeling_case = db.labeling_case.filter((c) => !casos.has(c.id));
+      db.labeling_correction = db.labeling_correction.filter((x) => !casos.has(x.case_id));
     }
     function politica(scenarioId) {
       const u = usuarioFila();
@@ -1693,8 +1990,12 @@
       if (!nombre || !apellido) throw error("Escribe tu nombre y tu apellido.");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw error("Escribe un correo válido.");
       if (String(d.contrasena || "").length < 6) throw error("La contraseña debe tener al menos 6 caracteres.");
+      const codigo = String(d.codigo || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      if (!codigo) throw error("Escribe el código de invitación que te dio tu organización.");
+      const o = db.organization.find((x) => (x.codigo || "VOXDEMO") === codigo);
+      if (!o) throw error("Ese código de invitación no existe. Revísalo o pídeselo al admin de tu organización.");
       if (db.app_user.some((u) => u.correo === correo)) throw error("Ya existe una cuenta con ese correo. Inicia sesión.");
-      const u = { id: nuevoId("usr"), organization_id: ORG_DEMO, nombre, apellido, correo, rol: "vocero", demo: false,
+      const u = { id: nuevoId("usr"), organization_id: o.id, nombre, apellido, correo, rol: "vocero", demo: false,
                   creado: ahora(), ...(await claveNueva(String(d.contrasena))) };
       db.app_user.push(u);
       if (!escribir()) throw error("No se pudo crear la cuenta. Prueba de nuevo.");
@@ -1769,7 +2070,8 @@
       s.transcripcion = p.conservar === "solo_notas" ? [] : (d.transcripcion || []);
       s.conservado = p.conservar;
       s.expira = s.fecha + p.dias * DIA;
-      guardarInforme(id, d.informes, d.final, p.conservar);
+      const rep = guardarInforme(id, d.informes, d.final, p.conservar);
+      abrirCasoRevision(s, rep, d.final);
       if (!escribir()) throw error("No se pudo guardar la entrevista (¿sin espacio?). Usa «Descargar mi entrevista».");
       return comoItem(s);
     }
@@ -1780,7 +2082,102 @@
         tema: s.scenario_id, tema_titulo: s.scenario_titulo, estado: s.estado, conservado: s.conservado || "completo",
         consentimiento: s.consentimiento_aceptado_en ? { aceptado_en: s.consentimiento_aceptado_en, version: s.consentimiento_version } : null,
         transcripcion: s.transcripcion || [], informes: (r && r.judges) || {}, final: (r && r.final) || null,
+        revision: (() => { const c = db.labeling_case.find((x) => x.session_id === s.id); return c ? (c.estado === "pendiente" ? "pendiente" : "revisada") : null; })(),
       };
+    }
+
+    // ---- v60: Revisión humana (RF-10). Mismas reglas que el servidor (base_datos.py · motivos_revision)
+    function abrirCasoRevision(s, rep, final) {
+      db.labeling_case = db.labeling_case.filter((c) => !(c.session_id === s.id && c.estado === "pendiente"));
+      const [razon] = motivosRevision(final);
+      rep.low_confidence = razon === "low_confidence";
+      // el caso guarda una copia del informe de la IA: si la persona corrige, el informe del vocero se reemplaza y esta copia queda
+      if (razon) db.labeling_case.push({ id: nuevoId("cas"), session_id: s.id, razon, estado: "pendiente", creado: ahora(),
+                                         ia: { final: final || null, puntaje_global: rep.puntaje_global } });
+    }
+    function casoResumen(c) {
+      const s = db.session.find((x) => x.id === c.session_id) || {};
+      const r = c.ia || {};
+      const vig = db.report.find((x) => x.session_id === c.session_id) || {};
+      const [, motivos] = motivosRevision(r.final, 1);
+      const correcciones = db.labeling_correction.filter((x) => x.case_id === c.id);
+      return {
+        id: c.id, fecha: s.fecha, vocero: "Vocero " + seudonimo(s.user_id), organizacion: org(s.organization_id).nombre,
+        tema_titulo: s.scenario_titulo, razon: c.razon, razon_texto: RAZON_TEXTO[c.razon] || c.razon,
+        motivos: c.razon === "random" ? ["Muestra al azar para control de calidad"] : motivos,
+        estado: c.estado === "pendiente" ? "pendiente" : "revisado",
+        nota_ia: r.puntaje_global != null ? r.puntaje_global : null, nota_final: vig.puntaje_global != null ? vig.puntaje_global : null,
+        revisor: c.revisor || null, revisado: c.revisado || null,
+        cambios: correcciones.filter((x) => x.nota_ia !== x.nota).length,
+      };
+    }
+    async function colaRevision(estado) {
+      exigirRevisor();
+      purgarVencidas();
+      const orden = { low_confidence: 0, borderline: 1, random: 2 };
+      const casos = db.labeling_case
+        .filter((c) => estado === "todos" || (estado === "revisado" ? c.estado !== "pendiente" : c.estado === "pendiente"))
+        .sort((a, b) => (a.estado === "pendiente" ? 0 : 1) - (b.estado === "pendiente" ? 0 : 1) || orden[a.razon] - orden[b.razon] || a.creado - b.creado)
+        .map(casoResumen);
+      return { casos, pendientes: db.labeling_case.filter((c) => c.estado === "pendiente").length, muestra_al_azar: MUESTRA_AL_AZAR };
+    }
+    function casoFila(id) {
+      const c = db.labeling_case.find((x) => x.id === id);
+      if (!c) throw error("Ese caso no existe o ya se borró (la entrevista venció o la borró el vocero).");
+      return c;
+    }
+    async function verCaso(id) {
+      exigirRevisor();
+      const c = casoFila(id);
+      const s = db.session.find((x) => x.id === c.session_id) || {};
+      const r = c.ia || {};
+      const vig = db.report.find((x) => x.session_id === c.session_id) || {};
+      const corr = db.labeling_correction.filter((x) => x.case_id === c.id);
+      const f = r.final || {};
+      return {
+        ...casoResumen(c),
+        areas: (f.areas || []).filter((a) => CLAVE_AREA[a.nombre]).map((a) => {
+          const k = corr.find((x) => x.area === a.nombre);
+          return { clave: CLAVE_AREA[a.nombre], nombre: a.nombre, nota_ia: a.puntaje != null ? Number(a.puntaje) : null,
+                   comentario_ia: a.comentario || "", fiabilidad: a.fiabilidad, fuentes: a.fuentes || [],
+                   nota_corregida: k ? k.nota : null, comentario_revisor: k ? k.comentario : "" };
+        }),
+        transcripcion: s.transcripcion || [], solo_notas: s.conservado === "solo_notas",
+        resumen_ia: f.resumen || "", topes: f.topes_aplicados || [],
+        comentario_general: c.estado !== "pendiente" ? (((vig.final || {}).revision_humana) || {}).comentario || "" : "",
+      };
+    }
+    async function resolverCaso(id, d) {
+      const u = exigirRevisor();
+      const c = casoFila(id);
+      if (c.estado !== "pendiente") throw error("Este caso ya fue revisado.");
+      const areasIA = ((c.ia && c.ia.final && c.ia.final.areas) || []);
+      const r = db.report.find((x) => x.session_id === c.session_id);
+      const cambios = [];
+      (d.areas || []).forEach((a) => {
+        const nombre = NOMBRE_AREA[a.clave];
+        const ia = areasIA.find((x) => x.nombre === nombre);
+        const antes = ia && ia.puntaje != null ? Number(ia.puntaje) : null;
+        const nota = Math.round(Math.max(0, Math.min(5, Number(a.nota))) * 10) / 10;
+        db.labeling_correction.push({ id: nuevoId("cor"), case_id: c.id, area: nombre, nota_ia: antes, nota, comentario: limpiar(a.comentario, 1000), creado: ahora() });
+        if (antes == null || Math.abs(antes - nota) >= 0.05) cambios.push({ area: nombre, antes, despues: nota, comentario: limpiar(a.comentario, 1000) });
+      });
+      if (!(d.areas || []).length) throw error("Revisa al menos un área.");
+      Object.assign(c, { estado: "revisado", revisor: `${u.nombre} ${u.apellido}`, revisado: ahora() });
+      const comentario = limpiar(d.comentario, 1000);
+      if (r && (cambios.length || comentario)) {
+        const f = JSON.parse(JSON.stringify(r.final || {}));
+        if (cambios.length) aplicarCorreccion(f, d.areas || []);
+        f.revision_humana = { fecha: ahora(), cambios, comentario, nota_ia: c.ia ? c.ia.puntaje_global : null };
+        r.final = f;
+        if (cambios.length) {
+          r.puntaje_global = f.puntaje_global;
+          r.proveedor = "revision_humana";
+          db.area_score.filter((x) => x.report_id === r.id).forEach((x) => { const a = (f.areas || []).find((y) => y.nombre === x.area); if (a) x.puntaje = a.puntaje; });
+        }
+      }
+      escribir();
+      return { caso: casoResumen(c), cambios: cambios.length };
     }
     async function misSesiones() {
       const u = exigirUsuario();
@@ -1804,7 +2201,8 @@
     }
 
     // ---- Organización, retención y borrado de cuentas
-    async function organizacion() { const u = exigirUsuario(); const o = org(u.organization_id); return { ...o }; }
+    async function organizacion() { const u = exigirUsuario(); const o = org(u.organization_id); return { codigo: "VOXDEMO", ...o, ...(u.rol === "admin" ? {} : { codigo: undefined }) }; }
+    async function validacionesLecciones() { return {}; }
     async function guardarRetencion(d) {
       const admin = exigirAdmin();
       const o = org(admin.organization_id);
@@ -1880,7 +2278,7 @@
       iniciarSesion, entrarComoDemo, registrar, usuarioActual, cerrarSesion, pedirCodigoRecuperacion, cambiarContrasenaConCodigo,
       crearSesion, guardarAvance, marcarIncompleta, completarSesion, misSesiones, borrarSesion, borrarMisSesiones,
       agenda, fijarAgenda, organizacion, guardarRetencion, solicitarBorradoCuenta, miSolicitudBorrado, solicitudesBorrado,
-      procesarBorrado, panelCliente, LIMITES,
+      procesarBorrado, panelCliente, colaRevision, verCaso, resolverCaso, validacionesLecciones, LIMITES,
     };
   })();
 
@@ -1959,10 +2357,205 @@
       async solicitudesBorrado() { return (await api("GET", "/borrados")).solicitudes; },
       async procesarBorrado(id) { await api("POST", `/borrados/${id}/procesar`); },
       async panelCliente() { return api("GET", "/panel"); },
+      async validacionesLecciones() { return (await api("GET", "/microlecciones/validacion")).validaciones; },
+      async validarLeccion(d) { return (await api("PUT", "/maestro/microlecciones", d)).validaciones; },
+      async organizaciones() { return (await api("GET", "/maestro/organizaciones")).organizaciones; },
+      async crearOrganizacion(d) { return api("POST", "/maestro/organizaciones", d); },
+      async cambiarOrganizacion(id, d) { return (await api("PUT", `/maestro/organizaciones/${id}`, d)).organizacion; },
+      async nuevoCodigoOrganizacion(id) { return (await api("POST", `/maestro/organizaciones/${id}/codigo`)).organizacion; },
+      async nuevoCodigoPropio() { return api("POST", "/organizacion/codigo"); },
+      async rubrica() { return api("GET", "/maestro/rubrica"); },
+      async guardarRubrica(d) { return api("PUT", "/maestro/rubrica", d); },
+      async rubricaPorDefecto() { return api("DELETE", "/maestro/rubrica"); },
+      async guardarWebhook(d) { return api("PUT", "/organizacion/webhook", d); },
+      async probarWebhook() { return api("POST", "/organizacion/webhook/prueba"); },
+      async enviosWebhook() { return (await api("GET", "/organizacion/webhook/envios")).envios; },
+      async colaRevision(estado) { return api("GET", `/revision?estado=${encodeURIComponent(estado || "pendiente")}`); },
+      async verCaso(id) { return api("GET", `/revision/${id}`); },
+      async resolverCaso(id, d) { return api("POST", `/revision/${id}`, d); },
       token,
       LIMITES: { titulo: 80, contexto: 1500, item: 220, dossier: 300, maxItems: 8, maxDossier: 10 },
     };
   })();
+
+  // ================================================================
+  // v61: MICROLECCIONES (RF-09). Una por área de la evaluación, de 5 minutos.
+  // Redactadas a partir de las fuentes citadas en cada una (CDC CERC, plantillas de V. Covello, AAAS).
+  // Quedan «pendientes de validación experta» hasta que el configurador maestro registre quién las validó (m2).
+  // ================================================================
+  const MICROLECCIONES = {
+    coherencia: {
+      area: "Coherencia", titulo: "Tu mensaje en 27 palabras", duracion: "5 min",
+      objetivo: "Responder una pregunta difícil con un mensaje breve, ordenado y que puedas sostener toda la entrevista.",
+      por_que: "Bajo estrés, la audiencia retiene muy poco: la investigación de Vincent Covello sobre comunicación de alto riesgo indica que las personas dejan de procesar información después de unos tres mensajes. Por eso la regla 27/9/3 recomienda que la primera respuesta a una pregunta cargada no pase de 27 palabras, unos 9 segundos y 3 mensajes. Una frase larga y con muchos datos se corta en la edición o se pierde; tres ideas claras se repiten y se recuerdan.",
+      tecnica: [
+        "Antes de la entrevista, escribe tus 3 mensajes clave (los que configuró tu organización) en frases de unas 9 palabras.",
+        "Ante cada pregunta, responde primero con uno de esos mensajes (máximo 27 palabras) y recién después agrega un dato de respaldo.",
+        "Pon lo más importante primero y lo segundo más importante al final: la gente recuerda mejor lo primero y lo último que escucha.",
+        "Si no sabes algo, usa «sé / no sé / estoy haciendo»: lo que sabes, lo que todavía no sabes y qué estás haciendo para saberlo.",
+        "Si la pregunta te aleja de tu mensaje, reconócela y vuelve con un puente: «Lo más importante que deben saber es…».",
+        "Nunca cruces una línea roja para salir del paso: es mejor un «todavía no lo sabemos» que una promesa que no puedes cumplir.",
+      ],
+      ejemplo: {
+        pregunta: "¿Su empresa contaminó el agua de tres comunidades, sí o no?",
+        antes: "Mire, hay que entender el contexto, nosotros tenemos protocolos certificados desde hace años y la planta cumple con toda la normativa, además se está investigando y no podemos adelantar conclusiones porque hay muchos factores…",
+        despues: "Sí, salió de nuestra planta y asumimos la responsabilidad. Nuestra prioridad es que las familias tengan agua segura: hoy repartimos agua en las tres comunidades.",
+      },
+      ejercicio: "Escribe la peor pregunta que te podrían hacer sobre tu tema. Respóndela por escrito en 27 palabras o menos, con un mensaje clave y un dato. Léela en voz alta con un cronómetro: debe durar unos 9 segundos. Repite hasta que te salga sin mirar.",
+      checklist: ["¿Respondí la pregunta en la primera frase?", "¿Usé uno de mis mensajes clave?", "¿Dije menos de 27 palabras antes del primer dato?", "¿Evité todas las líneas rojas?"],
+      fuentes: [
+        { titulo: "Covello: Message Mapping (plantillas 27/9/3 y Rule of 3)", url: "https://www.orau.gov/hsc/HealthCommWorks/MessageMappingGuide/videos/Covello_06_Step4/transcript.htm" },
+        { titulo: "Covello: plantillas de comunicación de riesgo (CCO, puentes, 27/9/3)", url: "https://www.orau.gov/hsc/HealthCommWorks/MessageMappingGuide/resources/Templates%20PocketGuide.pdf" },
+        { titulo: "New Jersey Dept. of Health: Risk Communication Primer (Primacy/Recency, IDK)", url: "https://healthy.nj.gov/health/er/documents/risk_comm_primer.pdf" },
+      ],
+    },
+    empatia: {
+      area: "Empatía", titulo: "Primero las personas, después los datos", duracion: "5 min",
+      objetivo: "Reconocer en palabras lo que sienten los afectados antes de explicar, y terminar diciéndoles qué pueden hacer.",
+      por_que: "Uno de los seis principios de comunicación de crisis del CDC (CERC) es expresar empatía: reconocer en palabras lo que la gente siente genera confianza. Otro es promover la acción: dar a las personas cosas concretas que hacer calma la ansiedad y les devuelve una sensación de control. Un vocero que empieza defendiendo a la empresa suena frío aunque sus datos sean correctos.",
+      tecnica: [
+        "Abre con compasión: nombra a los afectados y lo que están viviendo («Hay familias que llevan dos días sin agua de la llave»).",
+        "Sigue con convicción: qué está haciendo tu empresa ahora mismo, en concreto («Desde esta mañana repartimos agua en las tres villas»).",
+        "Cierra con una acción para la audiencia: qué pueden hacer ellos y dónde informarse («Si vive ahí, no use el agua de la llave para beber; los camiones pasan cada dos horas»).",
+        "Evita las frases que suenan a formulario («lamentamos los inconvenientes»): di el daño con palabras simples.",
+        "No discutas la emoción del periodista o de los vecinos: reconócela («Entiendo la rabia») y responde.",
+        "Habla de las personas por su nombre de comunidad, no como «el entorno» o «los stakeholders».",
+      ],
+      ejemplo: {
+        pregunta: "Los vecinos dicen que a la empresa no le importan. ¿Qué les responde?",
+        antes: "Nosotros cumplimos con todos los protocolos y estamos colaborando con la autoridad. Lamentamos los inconvenientes que esto pueda haber causado.",
+        despues: "Tienen razón en estar molestos: llevan dos días sin agua. Desde hoy hay camiones aljibe cada dos horas en Villa Los Aromos, Las Canteras y El Esfuerzo, y vamos a pagar los gastos médicos.",
+      },
+      ejercicio: "Toma una respuesta tuya de la última entrevista (la ves en «Mis entrevistas»). Reescríbela en tres frases: 1) lo que sienten los afectados, 2) lo que tu empresa hace hoy, 3) lo que ellos pueden hacer. Léela en voz alta y comprueba que la primera frase hable de personas, no de la empresa.",
+      checklist: ["¿Mi primera frase habla de los afectados?", "¿Nombré el daño con palabras simples?", "¿Dije algo concreto que estamos haciendo hoy?", "¿Les di una acción o un lugar dónde informarse?"],
+      fuentes: [
+        { titulo: "CDC: CERC Introduction (seis principios)", url: "https://stacks.cdc.gov/view/cdc/120677/cdc_120677_DS1.pdf" },
+        { titulo: "CDC (B. Reynolds): Risk Communication Principles for Emergencies", url: "https://communication.ucf.edu/icrc/2015/wp-content/uploads/sites/9/2015/03/Reynolds_Barbara_2015-ICRC.pdf" },
+        { titulo: "Covello: plantilla CCO (compasión, convicción, optimismo)", url: "https://www.orau.gov/hsc/HealthCommWorks/MessageMappingGuide/resources/Templates%20PocketGuide.pdf" },
+      ],
+    },
+    tono_de_voz: {
+      area: "Tono de voz", titulo: "Ritmo, pausas y firmeza", duracion: "5 min",
+      objetivo: "Hablar a un ritmo que se entienda, con pausas en lugar de muletillas y un tono que no suene ni plano ni tenso.",
+      por_que: "La rúbrica de comunicación de crisis del CDC evalúa la entrega del vocero: volumen, ritmo, control de la voz y contacto visual deben transmitir seguridad, y un tono monótono o un volumen bajo hacen que la audiencia se desconecte. La guía de comunicación de la AAAS recomienda no hablar ni muy rápido ni muy lento y evitar el tono monótono, que se percibe como desinterés. Bajo presión casi todos aceleramos y llenamos los silencios con «eh» o «o sea».",
+      tecnica: [
+        "Haz una pausa de un segundo antes de responder: ordena tu primera frase y suena más seguro que contestar al instante.",
+        "Cambia la muletilla por silencio: cuando sientas que viene un «eh», cierra la boca y respira.",
+        "Termina las frases afirmativas bajando el tono; si lo subes al final, suenan a pregunta y a duda.",
+        "Marca con la voz la palabra clave de cada frase (la cifra, la acción, el lugar) y baja un poco el ritmo en ella.",
+        "Si sientes que te aceleras, apoya los pies en el suelo y alarga la siguiente pausa.",
+        "Practica con la calibración: tu informe compara tu voz con TU propia línea base, no con la de otra persona.",
+      ],
+      ejemplo: {
+        pregunta: "¿Cuándo vuelve el agua?",
+        antes: "Eh… o sea, estamos, eh, trabajando en eso y, o sea, debería ser pronto, ¿no?, eh, lo antes posible…",
+        despues: "(pausa) Todavía no tenemos una fecha confirmada, y no voy a darle una que no sea cierta. (pausa) Mientras tanto, hay camiones aljibe cada dos horas en las tres villas.",
+      },
+      ejercicio: "Graba con tu teléfono tu respuesta de 27 palabras (de la microlección de Coherencia) tres veces: rápido, lento y a tu ritmo natural con dos pausas. Escúchalas y cuenta las muletillas. Quédate con la versión que se entienda a la primera y repítela hasta que tenga cero muletillas.",
+      checklist: ["¿Hice una pausa antes de responder?", "¿Cero muletillas en la primera frase?", "¿Bajé el tono al final de las afirmaciones?", "¿Se entiende la cifra o la acción clave?"],
+      fuentes: [
+        { titulo: "CDC: CERC Core Principles Rubric (efectividad no verbal)", url: "https://emergency-origin.cdc.gov/cerc/resources/pdf/cercrubric_core.pdf" },
+        { titulo: "AAAS: Strategies for Public Presentations — Nonverbal Communication", url: "https://www.aaas.org/resources/communication-toolkit/strategies-public-presentations-nonverbal-communication" },
+      ],
+    },
+    expresion: {
+      area: "Expresión", titulo: "Que tu cara diga lo mismo que tus palabras", duracion: "5 min",
+      objetivo: "Mantener una expresión acorde a la gravedad del tema, mirar a cámara en los momentos difíciles y evitar los gestos que restan credibilidad.",
+      por_que: "La rúbrica de comunicación de crisis del CDC considera la postura, el contacto visual, los gestos y la expresión facial parte del mensaje: cuando acompañan, transmiten compromiso y voluntad de comunicar. La AAAS advierte que el contacto visual aumenta la credibilidad y que desviar la mirada al responder sugiere que se está evitando el tema. Las guías de oratoria coinciden en que la expresión facial debe reflejar la emoción de lo que se dice: sonreír mientras se habla de personas afectadas contradice el mensaje.",
+      tecnica: [
+        "Mira a la cámara (o a los ojos del periodista) cuando digas tu mensaje clave y cuando hables de los afectados.",
+        "Ajusta tu expresión al tema: seria y atenta al hablar del daño; más abierta al explicar qué están haciendo.",
+        "Evita la sonrisa nerviosa: si aparece, haz una pausa, respira y vuelve a la frase.",
+        "Mantén la cabeza estable y los hombros relajados; los movimientos bruscos y el balanceo se leen como nerviosismo.",
+        "Si necesitas pensar, mira brevemente hacia abajo y vuelve a cámara para responder; no respondas mirando hacia un lado.",
+        "Revisa tu luz y encuadre antes de empezar: una cara bien iluminada se lee mejor (y la calibración mide mejor).",
+      ],
+      ejemplo: {
+        pregunta: "Hay niños con síntomas. ¿Cómo se siente al respecto?",
+        antes: "(sonríe, mira hacia un costado) Bueno, son situaciones complejas que estamos evaluando…",
+        despues: "(mirada a cámara, expresión seria) Es lo que más nos preocupa. Hoy hay un equipo médico en la posta de Las Canteras y la empresa cubre todos los gastos.",
+      },
+      ejercicio: "Grábate en video respondiendo la pregunta de ejemplo. Mira la grabación sin sonido: ¿tu cara transmite preocupación cuando hablas de los niños y seguridad cuando dices lo que hacen? Repite hasta que, sin audio, se entienda el tono de tu respuesta.",
+      checklist: ["¿Miré a cámara en el mensaje clave?", "¿Mi cara acompaña la gravedad del tema?", "¿Sin sonrisas nerviosas?", "¿Cabeza estable y buena luz?"],
+      fuentes: [
+        { titulo: "CDC: CERC Core Principles Rubric (efectividad no verbal)", url: "https://emergency-origin.cdc.gov/cerc/resources/pdf/cercrubric_core.pdf" },
+        { titulo: "AAAS: Strategies for Public Presentations — Nonverbal Communication", url: "https://www.aaas.org/resources/communication-toolkit/strategies-public-presentations-nonverbal-communication" },
+        { titulo: "Fort Hays State University: Professional Development — expresión facial", url: "https://fhsu.pressbooks.pub/profdev/?p=57" },
+      ],
+    },
+  };
+  const LECCION_POR_AREA = Object.fromEntries(Object.entries(MICROLECCIONES).map(([id, l]) => [l.area, id]));
+  let validacionesLecciones = {};
+  async function cargarValidacionesLecciones() {
+    try { validacionesLecciones = (await BD.validacionesLecciones()) || {}; } catch (e) { validacionesLecciones = {}; }
+    return validacionesLecciones;
+  }
+  function textoValidacion(id) {
+    const v = validacionesLecciones[id];
+    return v ? `✓ Validada por ${v.experto}${v.cargo ? ", " + v.cargo : ""} (${fechaCorta(v.fecha)})`
+             : "⏳ Pendiente de validación experta · redactada a partir de las fuentes citadas";
+  }
+  function abrirLeccion(id) {
+    const l = MICROLECCIONES[id];
+    if (!l) return;
+    const m = document.getElementById("modal-leccion");
+    const c = document.getElementById("leccion-cuerpo");
+    c.textContent = "";
+    c.appendChild(_el("div", "leccion-meta", `${l.area} · ${l.duracion}`));
+    c.appendChild(_el("h2", "", l.titulo));
+    c.appendChild(_el("div", "leccion-validacion" + (validacionesLecciones[id] ? " ok" : ""), textoValidacion(id)));
+    c.appendChild(_el("p", "leccion-objetivo", "🎯 " + l.objetivo));
+    c.appendChild(_el("h3", "", "Por qué importa"));
+    c.appendChild(_el("p", "", l.por_que));
+    c.appendChild(_el("h3", "", "Cómo hacerlo"));
+    const ol = _el("ol");
+    l.tecnica.forEach((t) => ol.appendChild(_el("li", "", t)));
+    c.appendChild(ol);
+    c.appendChild(_el("h3", "", "Ejemplo"));
+    const ej = _el("div", "leccion-ejemplo");
+    ej.appendChild(_el("div", "preg", "Periodista: «" + l.ejemplo.pregunta + "»"));
+    const a = _el("div", "antes"); a.append(_el("b", "", "✗ Así no: "), document.createTextNode("«" + l.ejemplo.antes + "»"));
+    const d = _el("div", "despues"); d.append(_el("b", "", "✓ Mejor: "), document.createTextNode("«" + l.ejemplo.despues + "»"));
+    ej.append(a, d);
+    c.appendChild(ej);
+    c.appendChild(_el("h3", "", "Ejercicio de 5 minutos"));
+    c.appendChild(_el("p", "", l.ejercicio));
+    c.appendChild(_el("h3", "", "Revisa antes de tu próxima práctica"));
+    const ul = _el("ul", "leccion-check");
+    l.checklist.forEach((t) => ul.appendChild(_el("li", "", t)));
+    c.appendChild(ul);
+    c.appendChild(_el("h3", "", "Fuentes"));
+    const fu = _el("ul", "leccion-fuentes");
+    l.fuentes.forEach((f) => { const li = _el("li"); const ln = _el("a", "", f.titulo); ln.href = f.url; ln.target = "_blank"; ln.rel = "noopener"; li.appendChild(ln); fu.appendChild(li); });
+    c.appendChild(fu);
+    m.style.display = "flex";
+    document.getElementById("leccion-cerrar").focus();
+  }
+  function cerrarLeccion() { document.getElementById("modal-leccion").style.display = "none"; }
+  function botonLeccion(area, texto) {
+    const id = LECCION_POR_AREA[area];
+    if (!id) return null;
+    const b = _el("button", "btn leccion-boton", texto || `📚 Microlección: ${MICROLECCIONES[id].titulo} (${MICROLECCIONES[id].duracion})`);
+    b.type = "button";
+    b.addEventListener("click", () => abrirLeccion(id));
+    return b;
+  }
+  function pintarLeccionesInicio(areaDebil) {
+    const cont = document.getElementById("inicio-lecciones");
+    if (!cont) return;
+    cont.textContent = "";
+    const ids = Object.keys(MICROLECCIONES);
+    const primero = areaDebil && LECCION_POR_AREA[areaDebil];
+    if (primero) ids.sort((a, b) => (b === primero) - (a === primero));
+    ids.forEach((id) => {
+      const l = MICROLECCIONES[id];
+      const b = _el("button", "leccion-item" + (id === primero ? " sugerida" : ""));
+      b.type = "button";
+      b.append(_el("span", "t", l.titulo), _el("span", "m", `${l.area} · ${l.duracion}` + (id === primero ? " · para ti" : "") + (validacionesLecciones[id] ? " · ✓ validada" : "")));
+      b.addEventListener("click", () => abrirLeccion(id));
+      cont.appendChild(b);
+    });
+  }
 
   // La página usa la base real si el servidor la tiene configurada; si no (o sin servidor), la maqueta del navegador.
   const BD = {};
@@ -2003,8 +2596,10 @@
   const USUARIOS_DEMO = [
     { nombre: "Bryan", apellido: "Retamales", correo: "bryan.retamales@voxready.demo", contrasena: "voxready", rol: "vocero", etiqueta: "Vocero · usuario final" },
     { nombre: "Carlos", apellido: "Ruiz", correo: "carlos.ruiz@voxready.demo", contrasena: "voxready", rol: "admin", etiqueta: "Admin del cliente" },
+    { nombre: "Valentina", apellido: "Soto", correo: "valentina.soto@voxready.demo", contrasena: "voxready", rol: "revisor", etiqueta: "Configuradora maestra (VoxReady)" },
   ];
-  const ETIQUETA_ROL = { vocero: "Usuario final", admin: "Admin del cliente" };
+  const ETIQUETA_ROL = { vocero: "Usuario final", admin: "Admin del cliente", revisor: "Configurador maestro" };
+  const INICIO_POR_ROL = { vocero: "inicio", admin: "panel", revisor: "revision" };
   let usuarioSesion = null;
 
   const pantallaLogin = document.getElementById("pantalla-login");
@@ -2076,7 +2671,8 @@
     if (ca && !ca.value) ca.value = usuario.apellido;
     setTimeout(async () => { // después de cargar todo el script
       try { await cargarTemas(); } catch (e) { /* se queda con lo que hay */ }
-      irVista(usuario.rol === "admin" ? "panel" : "inicio");
+      await cargarValidacionesLecciones();
+      irVista(INICIO_POR_ROL[usuario.rol] || "inicio");
       pintarTextosRetencion();
     }, 0);
   }
@@ -2105,6 +2701,7 @@
         nombre: document.getElementById("registro-nombre").value,
         apellido: document.getElementById("registro-apellido").value,
         correo: document.getElementById("registro-correo").value,
+        codigo: document.getElementById("registro-codigo").value,
         contrasena,
       });
       ocultarAviso(registroAviso);
@@ -2167,7 +2764,7 @@
 
   const checkConsentimiento = document.getElementById("check-consentimiento");
   // v56: el consentimiento se registra (hora y versión del texto) y se guarda con la entrevista (tabla session)
-  const VERSION_CONSENTIMIENTO = "2026-11-v56";
+  const VERSION_CONSENTIMIENTO = "2026-11-v60";
   let consentimientoActual = null;
   let sesionBDId = null; // la fila de session de la entrevista en curso
   const botonSolicitar = document.getElementById("boton-solicitar");
@@ -3051,7 +3648,7 @@
   function detenerAnalisisVoz() {
     if (vozTimer) { clearInterval(vozTimer); vozTimer = null; }
     vozMidiendo = false;
-    if (vozCtx) { try { vozCtx.close(); } catch (e) { /* nada */ } vozCtx = null; }
+    if (vozCtx) { cerrarAudioCtx(vozCtx); vozCtx = null; }
     vozAnalizador = null;
     vozMuestras = [];
     vozVentana = 0;
@@ -3102,7 +3699,7 @@
   function resumirVoz() {
     if (vozTimer) { clearInterval(vozTimer); vozTimer = null; }
     vozMidiendo = false;
-    if (vozCtx) { try { vozCtx.close(); } catch (e) { /* nada */ } }
+    if (vozCtx) { cerrarAudioCtx(vozCtx); vozCtx = null; }
     if (errorVoz) return { error: errorVoz };
     if (vozMuestras.length === 0) return { error: "no se midió ninguna muestra de voz" };
 
@@ -3197,6 +3794,7 @@
   let resultadoVoz = null;
   let datosCara = null;
 
+  let entrevistaFinalizadaAntes = 0; // v61: respuestas dadas si la persona terminó antes de la pregunta 8
   async function finalizarEntrevista() {
     entrevistaActiva = false;
     botonHablar.style.display = "none";
@@ -3883,6 +4481,7 @@
     return d;
   }
 
+  function notaTxtInforme(x) { return x == null ? "sin nota" : Number(x).toFixed(1); }
   function renderizarInformeFinal(cont, f) {
     cont.textContent = "";
     const wrap = document.createElement("div");
@@ -3908,6 +4507,29 @@
     caja.appendChild(centro);
     wrap.appendChild(caja);
 
+    // v60: revisión humana (RF-10)
+    const rh = f.revision_humana;
+    if (rh || f._revision === "pendiente") {
+      const av = _el("div", "aviso-revision");
+      if (!rh) {
+        av.textContent = "🔎 Una persona del equipo de VoxReady va a revisar este informe (control de calidad). Si cambia alguna nota, lo verás aquí.";
+      } else {
+        av.appendChild(_el("b", "", (rh.cambios || []).length
+          ? `✓ Revisado por una persona: corrigió ${(rh.cambios || []).length} nota(s). La nota global pasó de ${notaTxtInforme(rh.nota_ia)} a ${notaTxtInforme(f.puntaje_global)}.`
+          : "✓ Revisado por una persona: confirmó las notas de la IA."));
+        const ul = _el("ul");
+        (rh.cambios || []).forEach((c) => ul.appendChild(_el("li", "", `${c.area}: ${notaTxtInforme(c.antes)} → ${notaTxtInforme(c.despues)}` + (c.comentario ? ` — ${c.comentario}` : ""))));
+        if (ul.children.length) av.appendChild(ul);
+        if (rh.comentario) av.appendChild(_el("div", "", "Comentario: " + rh.comentario));
+      }
+      wrap.appendChild(av);
+    } else if (f._revision === "revisada") {
+      wrap.appendChild(_el("div", "aviso-revision", "✓ Revisado por una persona: confirmó las notas de la IA."));
+    }
+
+    if (f.finalizada_antes) {
+      wrap.appendChild(_el("div", "aviso-tope", `Terminaste la entrevista antes de tiempo: se evaluaron ${f.finalizada_antes.respuestas} de ${f.finalizada_antes.de} respuestas. Con menos respuestas, la evaluación es más orientativa.`));
+    }
     if (f.resumen) wrap.appendChild(bloqueTexto("Lectura global", f.resumen));
 
     // Las 4 áreas finales
@@ -3927,6 +4549,7 @@
       cab.appendChild(n);
       cab.appendChild(pt);
       card.appendChild(cab);
+      if (a.revisado) pt.title = `Nota corregida por una persona (la IA había dado ${notaTxtInforme(a.puntaje_ia)})`;
       if (a.puntaje != null) {
         const barra = document.createElement("div");
         barra.className = "barra";
@@ -3944,6 +4567,12 @@
         fu.className = "fuentes";
         fu.textContent = "Fuentes: " + a.fuentes.map((x) => nombresFuente[x] || x).join(" + ");
         card.appendChild(fu);
+      }
+      if (a.revisado || a.comentario_revisor) {
+        const rv = _el("div", "revisor");
+        rv.textContent = (a.revisado ? `✎ Nota corregida por una persona (la IA había dado ${notaTxtInforme(a.puntaje_ia)}).` : "✎ Comentario de la revisión.") +
+          (a.comentario_revisor ? " " + a.comentario_revisor : "");
+        card.appendChild(rv);
       }
       // v48: medición poco fiable (mala calibración o condiciones): se avisa y no resta puntos
       if (a.fiabilidad === "baja" || a.fiabilidad === "parcial") {
@@ -4012,19 +4641,8 @@
         ej.appendChild(document.createTextNode(a.ejercicio));
         it.appendChild(ej);
       }
-      if (a.curso_url) {
-        const curso = document.createElement("a");
-        curso.className = "curso";
-        curso.href = a.curso_url;
-        curso.target = "_blank";
-        curso.rel = "noopener";
-        curso.appendChild(document.createTextNode(`📚 Curso de ${a.nombre}`));
-        const prox = document.createElement("span");
-        prox.className = "proximamente";
-        prox.textContent = "(próximamente)";
-        curso.appendChild(prox);
-        it.appendChild(curso);
-      }
+      const bl = botonLeccion(a.nombre); // v61 (RF-09): microlección real de esa área
+      if (bl) it.appendChild(bl);
       trabajo.appendChild(it);
     });
     wrap.appendChild(trabajo);
@@ -4063,6 +4681,7 @@
       if (sid !== idSesion) return;
       if (!respuesta.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "error " + respuesta.status);
       ok = true;
+      if (entrevistaFinalizadaAntes) datos.finalizada_antes = { respuestas: entrevistaFinalizadaAntes, de: MAX_PREGUNTAS }; // v61
       informeFinalDatos = datos;
       renderizarInformeFinal(cont, datos);
     } catch (error) {
@@ -4276,7 +4895,8 @@
       estado.className = "estado ok";
       estado.textContent = `✓ Guardada en tu cuenta hasta el ${fechaLarga(item.expira)}` +
         (item.conservado === "solo_notas" ? " (tu organización conserva solo las notas: la transcripción no se guarda; descárgala ahora si la quieres)" : "") +
-        ". La ves en «Mis entrevistas».";
+        ". La ves en «Mis entrevistas»." +
+        (item.revision === "pendiente" ? " Una persona del equipo de VoxReady revisará este informe (control de calidad); si cambia una nota, lo verás ahí." : "");
     } catch (e) {
       estado.className = "estado error";
       estado.textContent = (e && e.esDeUsuario ? e.message : "No se pudo guardar la entrevista.") + " Usa «Descargar mi entrevista» para conservar tu copia.";
@@ -4320,7 +4940,7 @@
       renderizarInforme(sec.cuerpo, nombres[k][0], d, nombres[k][1]);
     });
     const resumen = document.getElementById("resumen-general");
-    if (item.final) renderizarInformeFinal(resumen, item.final);
+    if (item.final) renderizarInformeFinal(resumen, { ...item.final, _revision: item.revision || null });
     else { resumen.textContent = ""; resumen.style.display = "none"; }
     document.getElementById("titulo-detalle").style.display = "block";
     document.getElementById("boton-pdf").style.display = "inline-block";
@@ -4355,7 +4975,8 @@
       m.className = "meta";
       const nota = x.final && x.final.puntaje_global != null ? ` · nota global ${Number(x.final.puntaje_global).toFixed(1)}/5` : "";
       const dias = Math.max(0, Math.ceil((x.expira - Date.now()) / MS_DIA));
-      m.textContent = `${x.nombre} ${x.apellido} · ${fechaLarga(x.fecha)}${nota} · se borra en ${dias} día(s)`;
+      const rev = x.revision === "pendiente" ? " · 🔎 en revisión" : x.revision === "revisada" ? (x.final && x.final.revision_humana && (x.final.revision_humana.cambios || []).length ? " · ✎ corregida por una persona" : " · ✓ revisada") : "";
+      m.textContent = `${x.nombre} ${x.apellido} · ${fechaLarga(x.fecha)}${nota}${rev} · se borra en ${dias} día(s)`;
       info.appendChild(q);
       info.appendChild(m);
       const acc = document.createElement("div");
@@ -5110,7 +5731,7 @@
         if (!terminar) return;
         clearInterval(reloj);
         calibActiva = null;
-        if (ctx) { try { ctx.close(); } catch (e) { /* nada */ } }
+        if (ctx) cerrarAudioCtx(ctx);
         if (rec) { try { rec.stop(); } catch (e) { /* nada */ } }
         if (grab && grab.state !== "inactive") { try { grab.stop(); } catch (e) { /* nada */ } }
         datos.duracion = t;
@@ -5776,6 +6397,7 @@
         !confirm("¿Reiniciar la entrevista? Se borran tus respuestas y la evaluación actual. Tu cámara y tu calibración se conservan.")) return;
 
     idSesion++; // las respuestas de la IA que lleguen tarde se descartan
+    entrevistaFinalizadaAntes = 0;
     if (sesionBDId) { BD.marcarIncompleta(sesionBDId); sesionBDId = null; } // v56: si no terminó, queda «incompleta» (o se borra si no respondió nada)
     document.body.classList.remove("en-entrevista");
     detenerRelojVivo();
@@ -5842,7 +6464,7 @@
   document.getElementById("boton-nueva").addEventListener("click", () => reiniciarEntrevista(false));
 
   // ---------- Versión (cámbiala aquí y en app.py cada vez que subas cambios) ----------
-  const VERSION_APP = "59";
+  const VERSION_APP = "61";
   (async function mostrarVersion() {
     const el = document.getElementById("version-app");
     el.textContent = "v" + VERSION_APP;
@@ -6024,8 +6646,11 @@
             desajuste ? "La página y el servidor son de versiones distintas: sube y despliega todos los archivos, y recarga con Ctrl+F5." : "");
           // v58: la base de datos (Neon)
           const bdd = datos.base_de_datos;
-          if (bdd && bdd.conectada) {
-            agregar("Base de datos", "ok", `Conectada · ${bdd.tablas} tablas · ${bdd.escenarios} escenarios · ${bdd.usuarios} usuarios · ${bdd.ms} ms` +
+          if (bdd && bdd.conectada && bdd.falta_migracion) { // v61
+            agregar("Base de datos", "mal", `Conectada, pero el modelo es ${bdd.modelo}: falta la migración v2.2 (códigos de invitación, webhooks y rúbrica)`,
+              "En Neon → SQL Editor, pega base_de_datos/migracion_v2_2.sql y presiona Run. No borra nada.");
+          } else if (bdd && bdd.conectada) {
+            agregar("Base de datos", "ok", `Conectada · modelo ${bdd.modelo || "v2.1"} · ${bdd.tablas} tablas · ${bdd.organizaciones != null ? bdd.organizaciones + " organizaciones · " : ""}${bdd.escenarios} escenarios · ${bdd.usuarios} usuarios · ${bdd.ms} ms` +
               (BD.remoto ? " · la página la está usando" : " · OJO: esta página está en modo maqueta (recarga con Ctrl+F5)"));
           } else if (bdd && bdd.configurada) {
             agregar("Base de datos", "mal", bdd.detalle || "Configurada, pero no conecta",
@@ -6343,7 +6968,13 @@
     panel:       { crumbs: "Admin del cliente", titulo: "Panel del cliente", sub: "Gestiona temas, voceros y uso. No ves cómo se evalúa.", admin: true },
     tema:        { crumbs: "Admin del cliente › Temas", titulo: "Editor de tema", sub: "Paquete autocontenido: contexto, mensajes clave, óptica y público. Sin tocar la rúbrica.", admin: true },
     retencion:   { crumbs: "Admin del cliente › Configuración", titulo: "Política de retención", sub: "Decisión sensible sobre datos personales y biométricos. La define el admin del cliente.", admin: true },
+    integraciones: { crumbs: "Admin del cliente › Configuración", titulo: "Integraciones (webhooks)", sub: "Avisa a tus sistemas cuando termina un análisis. Sin transcripciones: solo notas, ids y fechas.", admin: true },
+    organizaciones: { crumbs: "Configurador maestro", titulo: "Organizaciones", sub: "Crea clientes, entrega su código de invitación y su primer admin. Cada organización ve solo lo suyo.", rol: "revisor" },
+    rubrica:     { crumbs: "Configurador maestro", titulo: "Rúbrica y microlecciones", sub: "Define el patrón maestro de vocería: pesos de la nota, reglas de revisión y validación de las microlecciones.", rol: "revisor" },
+    revision:    { crumbs: "Configurador maestro", titulo: "Revisión humana", sub: "Informes de baja confianza, en el límite o de la muestra al azar. Una persona confirma o corrige las notas de la IA.", rol: "revisor" },
+    caso:        { crumbs: "Configurador maestro › Revisión humana", titulo: "Revisar informe", sub: "Lee la entrevista, compara con las notas de la IA y corrige lo que no corresponda.", rol: "revisor" },
   };
+  const rolDeVista = (v) => (VISTAS[v] ? VISTAS[v].rol || (VISTAS[v].admin ? "admin" : "vocero") : null);
 
   function actualizarCabecera() {
     const v = body_().dataset.vista;
@@ -6372,14 +7003,18 @@
 
   function irVista(nombre) {
     // v56: cada rol ve solo sus pantallas (las herramientas de la beta las ven ambos)
-    const esAdmin = typeof usuarioSesion !== "undefined" && usuarioSesion && usuarioSesion.rol === "admin";
-    if (VISTAS[nombre] && nombre !== "herramientas" && !!VISTAS[nombre].admin !== esAdmin) nombre = esAdmin ? "panel" : "inicio";
+    const rol = (typeof usuarioSesion !== "undefined" && usuarioSesion && usuarioSesion.rol) || "vocero";
+    if (VISTAS[nombre] && nombre !== "herramientas" && rolDeVista(nombre) !== rol) nombre = INICIO_POR_ROL[rol] || "inicio";
     if (nombre === "tema" && document.body.dataset.vista !== "tema" && !document.getElementById("tema-mensajes").children.length) { abrirEditorTema(null); return; }
     document.body.dataset.vista = nombre;
     if (nombre === "inicio") refrescarInicio().catch(() => { /* nada */ });
     if (nombre === "progreso") refrescarProgreso().catch(() => { /* nada */ });
     if (nombre === "panel") refrescarPanel();
     if (nombre === "retencion") refrescarRetencion();
+    if (nombre === "revision") refrescarRevision();
+    if (nombre === "organizaciones") refrescarOrganizaciones();
+    if (nombre === "rubrica") refrescarRubrica();
+    if (nombre === "integraciones") refrescarIntegraciones();
     if (nombre === "herramientas") pintarCuenta();
     actualizarNav();
     window.scrollTo(0, 0);
@@ -6423,6 +7058,7 @@
     document.getElementById("st-ultima").textContent = ult ? Number(ult.final.puntaje_global).toFixed(1) + " / 5" : "–";
     const debil = areaMasDebil(ult);
     document.getElementById("st-area").textContent = debil ? debil.nombre : "–";
+    pintarLeccionesInicio(debil ? debil.nombre : null);
   }
 
   // ---- Mi progreso ----
@@ -6476,7 +7112,9 @@
       const d = document.createElement("div"); d.className = "reco";
       const b = document.createElement("b"); b.textContent = `${a.nombre} · ${a.nivel || ""}`;
       const t = document.createElement("span"); t.textContent = a.ejercicio || "";
-      d.appendChild(b); d.appendChild(t); reco.appendChild(d);
+      d.appendChild(b); d.appendChild(t);
+      const bl = botonLeccion(a.nombre); if (bl) d.appendChild(bl);
+      reco.appendChild(d);
     });
     dibujarCalendario();
   }
@@ -6554,6 +7192,7 @@
     let d;
     try { d = await BD.panelCliente(); } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; return; }
     aviso.textContent = "";
+    pintarCodigoPanel(d.organizacion);
     const stats = document.getElementById("panel-stats");
     stats.textContent = "";
     [["Temas activos", d.temas_activos], ["Voceros", d.voceros], ["Sesiones (últimos 30 días)", d.sesiones_mes],
@@ -6759,6 +7398,439 @@
       pintarTextosRetencion();
     } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
   });
+  // ================================================================
+  // v60: Configurador maestro · Revisión humana (RF-10 / RNF-08)
+  // ================================================================
+  const FILTRO_REV = { Pendientes: "pendiente", Revisados: "revisado", Todos: "todos" };
+  let casoAbierto = null;
+  const notaTxt = (x) => (x == null ? "–" : Number(x).toFixed(1));
+  async function refrescarRevision() {
+    const filtro = document.getElementById("rev-filtro").dataset.valor || "Pendientes";
+    pillsElegir("rev-filtro", filtro, () => refrescarRevision());
+    const tabla = document.getElementById("tabla-revision");
+    const aviso = document.getElementById("rev-aviso");
+    aviso.textContent = "";
+    let d;
+    try { d = await BD.colaRevision(FILTRO_REV[filtro]); } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; return; }
+    document.getElementById("rev-contador").textContent = d.pendientes ? String(d.pendientes) : "";
+    document.getElementById("rev-muestra").textContent = Math.round((d.muestra_al_azar || 0) * 100);
+    let todos = d.casos;
+    if (FILTRO_REV[filtro] !== "todos") { try { todos = (await BD.colaRevision("todos")).casos; } catch (e) { /* solo cifras */ } }
+    const revisados = todos.filter((c) => c.estado === "revisado");
+    const stats = document.getElementById("rev-stats");
+    stats.textContent = "";
+    [["Por revisar", d.pendientes], ["Revisados", revisados.length], ["Con notas corregidas", revisados.filter((c) => c.cambios > 0).length],
+     ["Baja confianza pendientes", todos.filter((c) => c.estado === "pendiente" && c.razon === "low_confidence").length]].forEach(([k, v]) => {
+      const st = _el("div", "stat"); st.append(_el("div", "k", k), _el("div", "v", String(v))); stats.appendChild(st);
+    });
+    tabla.textContent = "";
+    filaEncabezado(tabla, ["Fecha", "Vocero", "Tema", "Motivo", "Nota IA", "Estado", ""]);
+    if (!d.casos.length) {
+      const tr = _el("tr"); const td = celda(tr, filtro === "Pendientes" ? "No hay informes por revisar. 🎉" : "No hay casos."); td.colSpan = 7; tabla.appendChild(tr); return;
+    }
+    d.casos.forEach((c) => {
+      const tr = _el("tr");
+      tr.dataset.caso = c.id;
+      celda(tr, fechaCorta(c.fecha));
+      const v = celda(tr, c.vocero); v.appendChild(_el("div", "legend", c.organizacion || ""));
+      celda(tr, c.tema_titulo || "");
+      const m = celda(tr, ""); m.appendChild(_el("span", "badge rev-" + c.razon, c.razon_texto));
+      if (c.motivos && c.motivos[0]) m.appendChild(_el("div", "legend", c.motivos[0] + (c.motivos.length > 1 ? ` (+${c.motivos.length - 1})` : "")));
+      celda(tr, notaTxt(c.nota_ia));
+      const e = celda(tr, "");
+      if (c.estado === "pendiente") e.appendChild(_el("span", "badge off", "Pendiente"));
+      else {
+        e.appendChild(_el("span", "badge on", c.cambios ? `Corregido (${c.cambios})` : "Confirmado"));
+        e.appendChild(_el("div", "legend", `${c.revisor || ""} · ${fechaCorta(c.revisado)}` + (c.cambios ? ` · nota ${notaTxt(c.nota_ia)} → ${notaTxt(c.nota_final)}` : "")));
+      }
+      const acc = celda(tr, "", "acciones-fila");
+      const b = _el("button", "btn" + (c.estado === "pendiente" ? " pri" : ""), c.estado === "pendiente" ? "Revisar" : "Ver");
+      b.type = "button";
+      b.addEventListener("click", () => abrirCaso(c.id));
+      acc.appendChild(b);
+      tabla.appendChild(tr);
+    });
+  }
+
+  async function abrirCaso(id) {
+    let c;
+    try { c = await BD.verCaso(id); } catch (e) { const a = document.getElementById("rev-aviso"); a.className = "estado error"; a.textContent = e.message; return; }
+    casoAbierto = c;
+    document.body.dataset.vista = "caso";
+    actualizarNav();
+    window.scrollTo(0, 0);
+    const pendiente = c.estado === "pendiente";
+    // Cabecera: quién (seudónimo), tema, motivo
+    const cab = document.getElementById("caso-cabecera");
+    cab.textContent = "";
+    const t = _el("div", "fila-titulo");
+    t.append(_el("b", "", `${c.vocero} · ${c.organizacion || ""}`), _el("span", "badge rev-" + c.razon, c.razon_texto),
+             _el("span", "badge " + (pendiente ? "off" : "on"), pendiente ? "Pendiente" : (c.cambios ? `Corregido (${c.cambios})` : "Confirmado")));
+    cab.appendChild(t);
+    cab.appendChild(_el("div", "legend", `${c.tema_titulo || ""} · ${fechaLarga(c.fecha)} · nota global de la IA ${notaTxt(c.nota_ia)}` +
+      (!pendiente && c.cambios ? ` · nota tras la revisión ${notaTxt(c.nota_final)}` : "")));
+    const ul = _el("ul", "caso-motivos");
+    (c.motivos || []).forEach((m) => ul.appendChild(_el("li", "", m)));
+    cab.appendChild(ul);
+    (c.topes || []).forEach((x) => cab.appendChild(_el("div", "legend", "Tope aplicado: " + x)));
+    if (!pendiente) cab.appendChild(_el("div", "legend", `Revisado por ${c.revisor || "–"} el ${fechaLarga(c.revisado)}.`));
+    // Transcripción
+    document.getElementById("caso-resumen-ia").textContent = c.resumen_ia ? "Lectura de la IA: " + c.resumen_ia : "";
+    const tr = document.getElementById("caso-transcripcion");
+    tr.textContent = "";
+    if (c.solo_notas || !(c.transcripcion || []).length) {
+      tr.appendChild(_el("p", "legend", c.solo_notas
+        ? "La organización de este vocero conserva solo las notas: no hay transcripción. Revisa con los comentarios y las notas de cada área."
+        : "Esta entrevista no tiene transcripción guardada."));
+    }
+    (c.transcripcion || []).forEach((m) => {
+      const p = _el("p");
+      p.append(_el("b", "", m.role === "assistant" ? "Periodista: " : "Vocero: "), document.createTextNode(m.content || ""));
+      tr.appendChild(p);
+    });
+    // Áreas: nota de la IA → nota de la persona
+    const cont = document.getElementById("caso-areas");
+    cont.textContent = "";
+    (c.areas || []).forEach((a) => {
+      const box = _el("div", "caso-area");
+      box.dataset.clave = a.clave;
+      box.dataset.ia = a.nota_ia == null ? "" : a.nota_ia;
+      const h = _el("div", "cab");
+      h.appendChild(_el("b", "", a.nombre));
+      if (a.fiabilidad === "baja" || a.fiabilidad === "parcial") h.appendChild(_el("span", "badge rev-low_confidence", a.fiabilidad === "baja" ? "Medición poco fiable" : "Parte poco fiable"));
+      if (a.nota_ia == null) h.appendChild(_el("span", "badge rev-low_confidence", "Sin datos"));
+      h.appendChild(_el("span", "ia", "IA: " + notaTxt(a.nota_ia)));
+      box.appendChild(h);
+      if (a.comentario_ia) box.appendChild(_el("div", "coment-ia", a.comentario_ia));
+      const fila = _el("div", "fila-nota");
+      const valor = a.nota_corregida != null ? a.nota_corregida : a.nota_ia != null ? a.nota_ia : 2.5;
+      const rango = _el("input"); rango.type = "range"; rango.min = 0; rango.max = 5; rango.step = 0.1; rango.value = valor;
+      rango.setAttribute("aria-label", `Nota de ${a.nombre}`);
+      const num = _el("input", "campo"); num.type = "number"; num.min = 0; num.max = 5; num.step = 0.1; num.value = Number(valor).toFixed(1);
+      num.setAttribute("aria-label", `Nota de ${a.nombre} (número)`);
+      const marcar = () => {
+        const v = Number(num.value);
+        box.classList.toggle("cambiada", a.nota_ia == null || Math.abs(v - a.nota_ia) >= 0.05);
+      };
+      rango.addEventListener("input", () => { num.value = Number(rango.value).toFixed(1); marcar(); });
+      num.addEventListener("input", () => { const v = Math.max(0, Math.min(5, Number(num.value) || 0)); rango.value = v; marcar(); });
+      num.addEventListener("change", () => { num.value = Math.max(0, Math.min(5, Number(num.value) || 0)).toFixed(1); });
+      fila.append(rango, num, _el("span", "legend", "/ 5"));
+      box.appendChild(fila);
+      const com = _el("input", "campo campo-com"); com.type = "text"; com.maxLength = 1000;
+      com.placeholder = "Por qué la cambias (lo ve el vocero)"; com.value = a.comentario_revisor || "";
+      com.setAttribute("aria-label", `Comentario sobre ${a.nombre}`);
+      box.appendChild(com);
+      [rango, num, com].forEach((x) => { x.disabled = !pendiente; });
+      marcar();
+      cont.appendChild(box);
+    });
+    const coment = document.getElementById("caso-comentario");
+    coment.value = c.comentario_general || "";
+    coment.disabled = !pendiente;
+    document.getElementById("caso-confirmar").style.display = pendiente ? "" : "none";
+    document.getElementById("caso-guardar").style.display = pendiente ? "" : "none";
+    const aviso = document.getElementById("caso-aviso");
+    aviso.className = "estado"; aviso.textContent = "";
+  }
+
+  function leerRevision(confirmarIA) {
+    return {
+      areas: [...document.querySelectorAll("#caso-areas .caso-area")].map((b) => {
+        const ia = b.dataset.ia === "" ? null : Number(b.dataset.ia);
+        const nota = confirmarIA && ia != null ? ia : Number(b.querySelector('input[type="number"]').value);
+        return { clave: b.dataset.clave, nota: Math.round(Math.max(0, Math.min(5, nota)) * 10) / 10, comentario: confirmarIA ? "" : b.querySelector(".campo-com").value.trim() };
+      }).filter((a, i) => !(confirmarIA && (casoAbierto.areas[i] || {}).nota_ia == null)),
+      comentario: document.getElementById("caso-comentario").value.trim(),
+    };
+  }
+  async function enviarRevision(confirmarIA, boton) {
+    const aviso = document.getElementById("caso-aviso");
+    const d = leerRevision(confirmarIA);
+    const cambiadas = [...document.querySelectorAll("#caso-areas .caso-area.cambiada")];
+    if (!confirmarIA && cambiadas.some((b) => !b.querySelector(".campo-com").value.trim()) && !d.comentario) {
+      aviso.className = "estado error";
+      aviso.textContent = "Explica por qué cambias la nota (en el área o en el comentario general): el vocero lo va a leer.";
+      return;
+    }
+    if (!d.areas.length) { aviso.className = "estado error"; aviso.textContent = "No hay notas que confirmar: ponle nota al menos a un área."; return; }
+    await conBoton(boton, async () => {
+      try {
+        const r = await BD.resolverCaso(casoAbierto.id, d);
+        aviso.className = "estado ok";
+        aviso.textContent = r.cambios ? `✓ Corrección guardada: ${r.cambios} nota(s) cambiada(s). El vocero ya ve su informe corregido.` : "✓ Notas de la IA confirmadas.";
+        await abrirCaso(casoAbierto.id);
+        document.getElementById("caso-aviso").className = "estado ok";
+        document.getElementById("caso-aviso").textContent = r.cambios ? `✓ Corrección guardada: ${r.cambios} nota(s) cambiada(s). El vocero ya ve su informe corregido.` : "✓ Notas de la IA confirmadas.";
+        BD.colaRevision("pendiente").then((x) => { document.getElementById("rev-contador").textContent = x.pendientes ? String(x.pendientes) : ""; }).catch(() => {});
+      } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
+    });
+  }
+  document.getElementById("caso-guardar").addEventListener("click", (e) => enviarRevision(false, e.currentTarget));
+  document.getElementById("caso-confirmar").addEventListener("click", (e) => enviarRevision(true, e.currentTarget));
+  document.getElementById("caso-volver").addEventListener("click", () => irVista("revision"));
+
+  // ================================================================
+  // v61: microlecciones (modal), código de invitación, integraciones, m1 Organizaciones, m2 Rúbrica, Finalizar entrevista
+  // ================================================================
+  document.getElementById("leccion-cerrar").addEventListener("click", cerrarLeccion);
+  document.getElementById("modal-leccion").addEventListener("click", (e) => { if (e.target.id === "modal-leccion") cerrarLeccion(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.getElementById("modal-leccion").style.display === "flex") cerrarLeccion(); });
+
+  async function copiarTexto(t) {
+    try { await navigator.clipboard.writeText(t); return true; }
+    catch (e) {
+      const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e2) { ok = false; }
+      ta.remove(); return ok;
+    }
+  }
+  function pintarCodigoPanel(o) {
+    document.getElementById("panel-codigo-valor").textContent = (o && o.codigo) || "VOXDEMO";
+  }
+  document.getElementById("panel-codigo-copiar").addEventListener("click", async () => {
+    const ok = await copiarTexto(document.getElementById("panel-codigo-valor").textContent);
+    document.getElementById("panel-codigo-aviso").textContent = ok ? "✓ Copiado" : "No se pudo copiar: anótalo.";
+  });
+  document.getElementById("panel-codigo-nuevo").addEventListener("click", async (ev) => {
+    if (!confirm("¿Generar otro código? El actual deja de servir para crear cuentas nuevas (las cuentas ya creadas siguen igual).")) return;
+    await conBoton(ev.currentTarget, async () => {
+      try { pintarCodigoPanel(await BD.nuevoCodigoPropio()); document.getElementById("panel-codigo-aviso").textContent = "✓ Código nuevo"; }
+      catch (e) { document.getElementById("panel-codigo-aviso").textContent = e.message; }
+    });
+  });
+
+  // ---- Integraciones (webhooks, RF-12)
+  function pintarWebhook(o) {
+    const w = (o && o.webhook) || {};
+    document.getElementById("wh-url").value = w.url || "";
+    document.getElementById("wh-activo").checked = !!w.activo;
+    document.getElementById("wh-secreto").textContent = w.secreto || "Se genera al guardar la URL.";
+  }
+  async function pintarEnvios() {
+    const tabla = document.getElementById("tabla-envios");
+    tabla.textContent = "";
+    filaEncabezado(tabla, ["Fecha", "Evento", "Resultado", "Tiempo"]);
+    let lista = [];
+    try { lista = await BD.enviosWebhook(); } catch (e) { lista = []; }
+    if (!lista.length) { const tr = _el("tr"); const td = celda(tr, "Todavía no se ha enviado ningún aviso."); td.colSpan = 4; tabla.appendChild(tr); return; }
+    lista.forEach((x) => {
+      const tr = _el("tr");
+      celda(tr, new Date(x.fecha).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "medium" }));
+      celda(tr, x.evento);
+      const r = celda(tr, ""); r.appendChild(_el("span", "badge " + (x.ok ? "on" : "off"), x.ok ? `OK (${x.codigo})` : "Falló"));
+      if (!x.ok && x.error) r.appendChild(_el("div", "legend", x.error));
+      celda(tr, x.ms != null ? `${x.ms} ms` : "–");
+      tabla.appendChild(tr);
+    });
+  }
+  async function refrescarIntegraciones() {
+    if (!BD.remoto) return;
+    try { pintarWebhook(await BD.organizacion()); } catch (e) { /* nada */ }
+    document.getElementById("wh-aviso").textContent = "";
+    pintarEnvios();
+  }
+  async function guardarWebhookDesdeForm(nuevoSecreto, boton) {
+    const aviso = document.getElementById("wh-aviso");
+    await conBoton(boton, async () => {
+      try {
+        pintarWebhook(await BD.guardarWebhook({ url: document.getElementById("wh-url").value.trim(), activo: document.getElementById("wh-activo").checked, nuevo_secreto: !!nuevoSecreto }));
+        aviso.className = "estado ok"; aviso.textContent = nuevoSecreto ? "✓ Secreto nuevo generado: actualízalo en tu sistema." : "✓ Integración guardada.";
+      } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
+    });
+  }
+  document.getElementById("wh-guardar").addEventListener("click", (e) => guardarWebhookDesdeForm(false, e.currentTarget));
+  document.getElementById("wh-secreto-nuevo").addEventListener("click", (e) => {
+    if (confirm("¿Generar otro secreto? Tu sistema dejará de aceptar los avisos hasta que lo actualices.")) guardarWebhookDesdeForm(true, e.currentTarget);
+  });
+  document.getElementById("wh-probar").addEventListener("click", (ev) => conBoton(ev.currentTarget, async () => {
+    const aviso = document.getElementById("wh-aviso");
+    try {
+      const r = await BD.probarWebhook();
+      aviso.className = "estado " + (r.ok ? "ok" : "error");
+      aviso.textContent = r.ok ? `✓ Tu sistema respondió ${r.codigo}.` : `Tu sistema no aceptó el aviso: ${r.error || "error " + r.codigo}.`;
+    } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
+    pintarEnvios();
+  }));
+
+  // ---- m1 · Organizaciones
+  async function refrescarOrganizaciones() {
+    if (!BD.remoto) return;
+    const tabla = document.getElementById("tabla-orgs");
+    const aviso = document.getElementById("org-aviso");
+    let lista = [];
+    try { lista = await BD.organizaciones(); } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; return; }
+    tabla.textContent = "";
+    filaEncabezado(tabla, ["Organización", "Código", "Admin", "Voceros", "Entrevistas", "Última actividad", "Estado", ""]);
+    lista.forEach((o) => {
+      const tr = _el("tr");
+      tr.dataset.org = o.id;
+      const n = celda(tr, o.nombre); n.appendChild(_el("div", "legend", `${o.temas} temas · ${o.retencion_dias} días` + (o.webhook ? " · webhook" : "")));
+      const c = celda(tr, ""); c.appendChild(_el("span", "codigo-celda", o.codigo || "–"));
+      celda(tr, o.admins || "–");
+      celda(tr, o.max_voceros ? `${o.voceros} / ${o.max_voceros}` : String(o.voceros));
+      celda(tr, String(o.sesiones));
+      celda(tr, o.ultima ? fechaCorta(o.ultima) : "–");
+      const e = celda(tr, ""); e.appendChild(_el("span", "badge " + (o.estado === "activa" ? "on" : "off"), o.estado === "activa" ? "Activa" : "Suspendida"));
+      const acc = celda(tr, "", "acciones-fila");
+      const bs = _el("button", "btn", o.estado === "activa" ? "Suspender" : "Reactivar"); bs.type = "button";
+      bs.addEventListener("click", async () => {
+        if (o.estado === "activa" && !confirm(`¿Suspender «${o.nombre}»? Sus cuentas no podrán entrar hasta que la reactives. No se borra nada.`)) return;
+        try { await BD.cambiarOrganizacion(o.id, { estado: o.estado === "activa" ? "suspendida" : "activa" }); } catch (err) { aviso.className = "estado error"; aviso.textContent = err.message; }
+        refrescarOrganizaciones();
+      });
+      const bc = _el("button", "btn", "Nuevo código"); bc.type = "button";
+      bc.addEventListener("click", async () => {
+        try { await BD.nuevoCodigoOrganizacion(o.id); } catch (err) { aviso.className = "estado error"; aviso.textContent = err.message; }
+        refrescarOrganizaciones();
+      });
+      acc.append(bs, bc);
+      tabla.appendChild(tr);
+    });
+  }
+  document.getElementById("org-crear").addEventListener("click", (ev) => conBoton(ev.currentTarget, async () => {
+    const aviso = document.getElementById("org-aviso");
+    const clave = document.getElementById("org-clave");
+    clave.textContent = "";
+    const cupo = document.getElementById("org-cupo").value;
+    try {
+      const r = await BD.crearOrganizacion({
+        nombre: document.getElementById("org-nombre").value, retencion_dias: Number(document.getElementById("org-dias").value) || 30,
+        max_voceros: cupo ? Number(cupo) : null,
+        admin: { nombre: document.getElementById("org-admin-nombre").value, apellido: document.getElementById("org-admin-apellido").value, correo: document.getElementById("org-admin-correo").value },
+      });
+      aviso.className = "estado ok"; aviso.textContent = `✓ «${r.organizacion.nombre}» creada con código ${r.organizacion.codigo}.`;
+      const caja = _el("div", "clave-temporal");
+      caja.append(_el("b", "", "Entrega estos datos al admin (la contraseña no se vuelve a mostrar):"),
+                  _el("div", "", `Correo: ${r.admin.correo}`), _el("div", "secreto", `Contraseña temporal: ${r.admin.contrasena_temporal}`),
+                  _el("div", "", `Código para sus voceros: ${r.organizacion.codigo}`),
+                  _el("div", "legend", "Pídele que la cambie con «¿Olvidaste tu contraseña?» apenas entre."));
+      clave.appendChild(caja);
+      ["org-nombre", "org-cupo", "org-admin-nombre", "org-admin-apellido", "org-admin-correo"].forEach((id) => { document.getElementById(id).value = ""; });
+      refrescarOrganizaciones();
+    } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
+  }));
+
+  // ---- m2 · Rúbrica y microlecciones
+  const AREAS_RUBRICA = ["Coherencia", "Empatía", "Tono de voz", "Expresión"];
+  function pintarSumaPesos() {
+    const vals = AREAS_RUBRICA.map((a) => Number(document.getElementById("rub-peso-" + CLAVE_AREA_PAG[a]).value) || 0);
+    const suma = vals.reduce((x, y) => x + y, 0);
+    document.getElementById("rub-suma").textContent = `Suma: ${suma.toFixed(1)} %` + (Math.abs(suma - 100) > 0.05 ? " · al guardar se ajustan para sumar 100 %" : "");
+  }
+  const CLAVE_AREA_PAG = { "Coherencia": "coherence", "Empatía": "empathy", "Tono de voz": "voice_tone", "Expresión": "expression" };
+  function pintarRubrica(d) {
+    const r = d.rubrica;
+    const cont = document.getElementById("rub-pesos");
+    cont.textContent = "";
+    AREAS_RUBRICA.forEach((a) => {
+      const box = _el("div");
+      const lb = _el("label", "label", a + " (%)"); lb.htmlFor = "rub-peso-" + CLAVE_AREA_PAG[a];
+      const inp = _el("input", "campo"); inp.type = "number"; inp.min = 5; inp.max = 70; inp.step = 0.5; inp.id = "rub-peso-" + CLAVE_AREA_PAG[a];
+      inp.value = Math.round(((r.pesos || {})[a] || 0) * 1000) / 10;
+      inp.addEventListener("input", pintarSumaPesos);
+      box.append(lb, inp); cont.appendChild(box);
+    });
+    pintarSumaPesos();
+    document.getElementById("rub-freno").value = r.freno_coherencia;
+    document.getElementById("rub-margen").value = r.freno_margen;
+    document.getElementById("rub-umbral").value = r.umbral_a_trabajar;
+    document.getElementById("rub-muestra").value = Math.round((r.revision_muestra || 0) * 100);
+    document.getElementById("rub-rev-margen").value = r.revision_margen;
+    document.getElementById("rub-aviso").className = "estado";
+    document.getElementById("rub-aviso").textContent = `Versión en uso: ${d.version_informes}` +
+      (d.actualizado ? ` · cambiada por ${d.actualizado_por || "–"} el ${fechaLarga(d.actualizado)}` : " · valores por defecto") + (r.nota ? ` · «${r.nota}»` : "");
+  }
+  async function pintarTablaLecciones() {
+    const tabla = document.getElementById("tabla-lecciones");
+    tabla.textContent = "";
+    filaEncabezado(tabla, ["Microlección", "Estado", "Experto/a", "Cargo o institución", ""]);
+    await cargarValidacionesLecciones();
+    Object.entries(MICROLECCIONES).forEach(([id, l]) => {
+      const v = validacionesLecciones[id];
+      const tr = _el("tr"); tr.dataset.leccion = id;
+      const t = celda(tr, ""); const bt = _el("button", "btn", l.titulo); bt.type = "button"; bt.addEventListener("click", () => abrirLeccion(id));
+      t.append(bt, _el("div", "legend", l.area));
+      const e = celda(tr, ""); e.appendChild(_el("span", "badge " + (v ? "on" : "off"), v ? `Validada ${fechaCorta(v.fecha)}` : "Pendiente"));
+      const ex = _el("input", "campo"); ex.type = "text"; ex.maxLength = 120; ex.value = v ? v.experto : ""; ex.placeholder = "Nombre"; ex.className = "campo lec-experto";
+      const ca = _el("input", "campo"); ca.type = "text"; ca.maxLength = 160; ca.value = v ? v.cargo : ""; ca.placeholder = "Ej.: periodista, consultora de crisis"; ca.className = "campo lec-cargo";
+      celda(tr, "").appendChild(ex); celda(tr, "").appendChild(ca);
+      const acc = celda(tr, "", "acciones-fila");
+      const bv = _el("button", "btn pri", v ? "Actualizar" : "Marcar validada"); bv.type = "button";
+      bv.addEventListener("click", async () => {
+        const aviso = document.getElementById("lec-aviso");
+        try { await BD.validarLeccion({ leccion: id, experto: ex.value, cargo: ca.value, validada: true }); aviso.className = "estado ok"; aviso.textContent = `✓ «${l.titulo}» validada.`; }
+        catch (err) { aviso.className = "estado error"; aviso.textContent = err.message; }
+        pintarTablaLecciones();
+      });
+      acc.appendChild(bv);
+      if (v) {
+        const bq = _el("button", "btn", "Quitar"); bq.type = "button";
+        bq.addEventListener("click", async () => { try { await BD.validarLeccion({ leccion: id, validada: false }); } catch (err) { /* nada */ } pintarTablaLecciones(); });
+        acc.appendChild(bq);
+      }
+      tabla.appendChild(tr);
+    });
+  }
+  async function refrescarRubrica() {
+    if (BD.remoto) {
+      try { pintarRubrica(await BD.rubrica()); } catch (e) { document.getElementById("rub-aviso").className = "estado error"; document.getElementById("rub-aviso").textContent = e.message; }
+      pintarTablaLecciones();
+    } else {
+      const tabla = document.getElementById("tabla-lecciones");
+      tabla.textContent = "";
+      filaEncabezado(tabla, ["Microlección", "Estado"]);
+      Object.entries(MICROLECCIONES).forEach(([id, l]) => { const tr = _el("tr"); celda(tr, `${l.titulo} (${l.area})`); celda(tr, "Pendiente (la validación se registra con base de datos)"); tabla.appendChild(tr); });
+    }
+  }
+  document.getElementById("rub-guardar").addEventListener("click", (ev) => conBoton(ev.currentTarget, async () => {
+    const aviso = document.getElementById("rub-aviso");
+    const pesos = Object.fromEntries(AREAS_RUBRICA.map((a) => [a, (Number(document.getElementById("rub-peso-" + CLAVE_AREA_PAG[a]).value) || 0) / 100]));
+    try {
+      pintarRubrica(await BD.guardarRubrica({
+        pesos, freno_coherencia: Number(document.getElementById("rub-freno").value), freno_margen: Number(document.getElementById("rub-margen").value),
+        umbral_a_trabajar: Number(document.getElementById("rub-umbral").value), revision_muestra: (Number(document.getElementById("rub-muestra").value) || 0) / 100,
+        revision_margen: Number(document.getElementById("rub-rev-margen").value), nota: document.getElementById("rub-nota").value,
+      }));
+      aviso.className = "estado ok"; aviso.textContent = "✓ Rúbrica guardada. " + aviso.textContent;
+      document.getElementById("rub-nota").value = "";
+    } catch (e) { aviso.className = "estado error"; aviso.textContent = e.message; }
+  }));
+  document.getElementById("rub-defecto").addEventListener("click", (ev) => {
+    if (!confirm("¿Volver a los pesos y reglas por defecto? Queda como una versión nueva de la rúbrica.")) return;
+    conBoton(ev.currentTarget, async () => { try { pintarRubrica(await BD.rubricaPorDefecto()); } catch (e) { document.getElementById("rub-aviso").textContent = e.message; } });
+  });
+
+  // ---- Finalizar entrevista (sesión 50/50)
+  const MIN_RESPUESTAS_EVALUAR = 2;
+  function respuestasDadas() { return historial.filter((m) => m.role === "user").length - 1; }
+  function pintarBotonFinalizar() {
+    const b = document.getElementById("boton-finalizar");
+    b.disabled = !entrevistaActiva || iaPensando || transcribiendo;
+  }
+  setInterval(pintarBotonFinalizar, 400);
+  document.getElementById("boton-finalizar").addEventListener("click", async () => {
+    if (!entrevistaActiva || iaPensando) return;
+    if (escuchando && modoTranscripcion === "servidor") await detenerYTranscribir();
+    const pendiente = campoRespuesta.value.trim();
+    const n = respuestasDadas() + (pendiente ? 1 : 0);
+    if (n < MIN_RESPUESTAS_EVALUAR) {
+      if (!confirm(`Llevas ${n} respuesta(s): con menos de ${MIN_RESPUESTAS_EVALUAR} no hay suficiente para evaluarte. ¿Terminar sin evaluación? (queda como «incompleta» en Mis entrevistas)`)) return;
+      reiniciarEntrevista(false);
+      return;
+    }
+    if (!confirm(`¿Finalizar la entrevista ahora? Se evaluará con tus ${n} respuesta(s)` + (pendiente ? " (incluida la que estás escribiendo)" : "") + ".")) return;
+    callarEntrevistador();
+    if (pendiente) {
+      historial.push({ role: "user", content: pendiente });
+      guardarAvanceBD();
+      agregarAlHistorialVisual("user", pendiente);
+      campoRespuesta.value = "";
+    }
+    entrevistaFinalizadaAntes = n;
+    await finalizarEntrevista();
+  });
+
   async function pintarSolicitudes() {
     const tabla = document.getElementById("tabla-borrado");
     const aviso = document.getElementById("borrado-aviso");

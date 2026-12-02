@@ -41,7 +41,7 @@ try:  # en local lee el archivo .env; en Vercel las variables ya vienen del pane
 except ImportError:
     pass
 
-VERSION = "59"  # súbela aquí y en public/index.html (VERSION_APP) cada vez que cambies algo
+VERSION = "61"  # súbela aquí y en public/index.html (VERSION_APP) cada vez que cambies algo
 # NVIDIA retira modelos gratuitos con frecuencia. Por eso hay un modelo principal y respaldos:
 # si el principal responde 404 (ya no existe), se prueba el siguiente automáticamente.
 # Se cambian SIN tocar código, con variables de entorno en Vercel:
@@ -539,9 +539,23 @@ class PeticionCara(BaseModel):
 # ------------------------------------------------- Entrevistador --------------
 
 # v47: periodista con personalidad, rol anclado, dossier propio, libreta de memoria y arco de preguntas (8 desde la v53).
-# (Nombre, medio y todo el dossier son FICTICIOS; nombre y medio se cambian con PERIODISTA_NOMBRE / PERIODISTA_MEDIO.)
-PERIODISTA_NOMBRE = (os.getenv("PERIODISTA_NOMBRE") or "Andrés Molina").strip()
-PERIODISTA_MEDIO = (os.getenv("PERIODISTA_MEDIO") or "Panorama Regional").strip()
+# v60: por defecto el periodista NO dice nombre ni medio: solo que es periodista. Si se quiere un nombre o un medio
+# (ficticios), se configuran con las variables PERIODISTA_NOMBRE / PERIODISTA_MEDIO en Vercel.
+PERIODISTA_NOMBRE = (os.getenv("PERIODISTA_NOMBRE") or "").strip()
+PERIODISTA_MEDIO = (os.getenv("PERIODISTA_MEDIO") or "").strip()
+if PERIODISTA_NOMBRE and PERIODISTA_MEDIO:
+    _IDENTIDAD = f"Eres {PERIODISTA_NOMBRE}, periodista de {PERIODISTA_MEDIO}, en Chile."
+    _PRESENTACION = "nombre y medio"
+elif PERIODISTA_NOMBRE:
+    _IDENTIDAD = f"Eres {PERIODISTA_NOMBRE}, periodista en Chile."
+    _PRESENTACION = "tu nombre y que eres periodista; no nombres ningún medio"
+elif PERIODISTA_MEDIO:
+    _IDENTIDAD = f"Eres periodista de {PERIODISTA_MEDIO}, en Chile."
+    _PRESENTACION = "que eres periodista de tu medio; no digas un nombre propio"
+else:
+    _IDENTIDAD = ("Eres un periodista en Chile. No tienes nombre ni medio en esta entrevista: si te presentas, dices solo "
+                  "que eres periodista; NUNCA inventes un nombre propio ni el nombre de un diario, radio, canal o programa.")
+    _PRESENTACION = "solo que eres periodista, sin nombre propio ni medio"
 TOTAL_PREGUNTAS = 8  # v53: 8 preguntas (como la maqueta). Debe coincidir con MAX_PREGUNTAS de public/index.html
 
 # --------------------------------------------- Temas configurables (v54) -----------------------------------
@@ -693,7 +707,7 @@ def id_de_tema(tema_id):
 DOSSIER = "\n".join("- " + x for x in TEMAS["derrame"]["dossier"])  # compatibilidad
 
 
-PLANTILLA_PERIODISTA = f"""Eres {PERIODISTA_NOMBRE}, periodista de {PERIODISTA_MEDIO}, en Chile. Tienes 44 años y llevas 18 cubriendo crisis de empresas: medio ambiente, consumo y tecnología. Eres directo, escéptico y educado, pero incómodo: no te impresionan las evasivas, las amenazas ni los discursos corporativos.
+PLANTILLA_PERIODISTA = f"""{_IDENTIDAD} Tienes 44 años y llevas 18 cubriendo crisis de empresas: medio ambiente, consumo y tecnología. Eres directo, escéptico y educado, pero incómodo: no te impresionan las evasivas, las amenazas ni los discursos corporativos.
 
 ESCENA: entrevista EN VIVO, cara a cara, con el VOCERO de la empresa. <<ESCENA>> Hay rabia y desconfianza.
 
@@ -757,7 +771,7 @@ SYSTEM_PROMPT = prompt_periodista(TEMAS["derrame"])  # compatibilidad
 
 # v53: arco de 8 preguntas (la presión sube de a poco; lo más duro queda para el final)
 ARCO_ENTREVISTA = {
-    1: "APERTURA FIRME: preséntate en media frase (nombre y medio) y abre con una pregunta directa sobre qué pasó.",
+    1: "APERTURA FIRME: preséntate en media frase (" + _PRESENTACION + ") y abre con una pregunta directa sobre qué pasó.",
     2: "HECHOS: qué pasó exactamente y de qué magnitud (cifras concretas). Cita lo que dijo; exige el dato.",
     3: "HECHOS: cuándo ocurrió y cuándo lo informaron (usa el dato del dossier sobre la demora si sirve).",
     4: "REPREGUNTA: vuelve sobre lo que esquivó o lo más débil de lo que dijo; si se contradijo, confróntalo con sus propias palabras.",
@@ -1089,7 +1103,7 @@ def instruccion_de_cierre(analisis, estado, afectados="los afectados"):
     sin_retractar = [p for p in estado.get("pendientes", []) if not p.get("retractado")]
     base = ("AHORA: la entrevista TERMINÓ. Haz el CIERRE en vivo, sin hacer ninguna pregunta (no uses signos de interrogación): "
             "reacciona en una frase a su última respuesta, deja una conclusión breve para la audiencia sobre lo que quedó claro o pendiente "
-            "(por ejemplo, lo que no respondió) y despídete como en televisión: agradece y di tu nombre y tu medio. Máximo 3 frases cortas.")
+            "(por ejemplo, lo que no respondió) y despídete como en televisión: agradece y cierra (" + _PRESENTACION + "). Máximo 3 frases cortas.")
     if analisis.get("categoria") in GRAVES and analisis.get("cita"):
         return (base + f" OBLIGATORIO: en su última respuesta dijo «{analisis['cita']}». Cítalo textual y deja constancia al aire de que lo dijo "
                 f"frente a {afectados}, antes de despedirte. Tono serio y contenido.", "grave", analisis["cita"])
@@ -1145,9 +1159,9 @@ def responder_como_periodista(historial_crudo, proveedor=None, estado_previo=Non
         problema = (f"\n\nOJO: tu borrador ignoró que el vocero dijo «{cita_obligada}». Un periodista real no sigue como si nada: "
                     "repite sus palabras textuales entre comillas y oblígalo a hacerse cargo. Una sola pregunta.")
     elif cierre and ("?" in t or "¿" in t):
-        problema = "\n\nOJO: es el CIERRE de la entrevista: no hagas ninguna pregunta. Concluye y despídete con tu nombre y tu medio."
+        problema = "\n\nOJO: es el CIERRE de la entrevista: no hagas ninguna pregunta. Concluye y despídete (" + _PRESENTACION + ")."
     elif _RE_ROMPE_PERSONAJE.search(t):
-        problema = "\n\nOJO: tu borrador anterior salió del personaje. Responde SOLO como " + PERIODISTA_NOMBRE + ", periodista, en la entrevista."
+        problema = "\n\nOJO: tu borrador anterior salió del personaje. Responde SOLO como el periodista, en la entrevista."
     elif _apertura(t) in previas:
         problema = f"\n\nOJO: tu borrador empezaba con «{_apertura(t)}…», igual que un turno anterior. Empieza de otra forma."
     if problema and time.time() - t_inicio < 45:  # v54: si la IA ya fue lenta, no se arriesga un segundo intento
@@ -1165,7 +1179,7 @@ def responder_como_periodista(historial_crudo, proveedor=None, estado_previo=Non
             t = f"Hasta aquí la entrevista. Quedan preguntas importantes sin responder para {tema['afectados']}."
         if cita_obligada and not _cita_presente(t, cita_obligada):
             t = f"Queda registrado que usted dijo, en vivo, «{cita_obligada}», y no lo retiró. " + t
-        if PERIODISTA_NOMBRE.split()[0].lower() not in t.lower():
+        if PERIODISTA_NOMBRE and PERIODISTA_MEDIO and PERIODISTA_NOMBRE.split()[0].lower() not in t.lower():
             t = t.rstrip() + f" Para {PERIODISTA_MEDIO}, {PERIODISTA_NOMBRE}."
         cita_obligada = ""
     if cita_obligada and not _cita_presente(t, cita_obligada):
@@ -1651,7 +1665,7 @@ TIEMPO_TRANSCRIPCION_S = 20
 PROMPT_TRANSCRIPCION = (
     "Eh, bueno, este... o sea, mmm, transcripción literal de un vocero respondiendo en una entrevista de crisis, "
     "en español de Chile, con muletillas, repeticiones y titubeos tal cual. Derrame químico, tolueno, estanque, "
-    "camiones aljibe, Villa Los Aromos, Las Canteras, El Esfuerzo, autoridad sanitaria, Panorama Regional, Andrés."
+    "camiones aljibe, Villa Los Aromos, Las Canteras, El Esfuerzo, autoridad sanitaria."
 )
 
 
@@ -1660,12 +1674,12 @@ def prompt_transcripcion(tema_id=None, vocabulario=None):
     vocab = re.sub(r"[^\w\s,.\-áéíóúñüÁÉÍÓÚÑÜ]", " ", vocabulario or "").strip()[:300]
     if vocab:
         return ("Eh, bueno, este... o sea, mmm, transcripción literal de un vocero respondiendo en una entrevista de crisis, "
-                "en español de Chile, con muletillas, repeticiones y titubeos tal cual. " + vocab + ", Panorama Regional, Andrés.")
+                "en español de Chile, con muletillas, repeticiones y titubeos tal cual. " + vocab + ".")
     if not tema_id or id_de_tema(tema_id) == TEMA_POR_DEFECTO:
         return PROMPT_TRANSCRIPCION
     return ("Eh, bueno, este... o sea, mmm, transcripción literal de un vocero respondiendo en una entrevista de crisis, "
             "en español de Chile, con muletillas, repeticiones y titubeos tal cual. "
-            + tema_de(tema_id)["vocabulario"] + ", Panorama Regional, Andrés.")
+            + tema_de(tema_id)["vocabulario"] + ".")
 # Frases que Whisper "inventa" cuando hay silencio o ruido (vienen de subtítulos de internet)
 _RE_ALUCINACION = re.compile(
     r"subt[ií]tulos? (realizados|por)|amara\.org|gracias por ver|suscr[ií]bete|no olvides suscribirte|"
@@ -2748,6 +2762,30 @@ def limpiar_informe(inf, fuente):
 
 UMBRAL_A_TRABAJAR = 3.5  # las áreas con nota menor a esto se listan como "a trabajar"
 
+
+def _rubrica_por_defecto():
+    try:
+        muestra = max(0.0, min(1.0, float(os.getenv("REVISION_MUESTRA", "0.10"))))
+    except ValueError:
+        muestra = 0.10
+    return {"pesos": dict(PESOS_GLOBAL), "freno_coherencia": FRENO_COHERENCIA, "freno_margen": FRENO_MARGEN,
+            "umbral_a_trabajar": UMBRAL_A_TRABAJAR, "revision_muestra": muestra, "revision_margen": 0.15, "version": 0}
+
+
+def _rubrica():
+    """v61: rúbrica vigente (la del configurador maestro si la cambió; si no, la por defecto)."""
+    r = {**_rubrica_por_defecto(), **base_datos.rubrica_vigente()}
+    if not isinstance(r.get("pesos"), dict) or set(r["pesos"]) != set(PESOS_GLOBAL):
+        r["pesos"] = dict(PESOS_GLOBAL)
+    return r
+
+
+def texto_pesos():
+    p = _rubrica()["pesos"]
+    pct = lambda x: f"{x * 100:.1f}".rstrip("0").rstrip(".").replace(".", ",") + " %"
+    orden = sorted(p.items(), key=lambda kv: -kv[1])
+    return "La nota global pondera " + ", ".join(f"{k} {pct(v)}" for k, v in orden) + ", y se frena si el mensaje falla."
+
 # Link de "curso" por cada área final. Por ahora NO llevan a ningún curso real
 # (son una ruta propia que todavía no existe en el sitio): solo queda lista la
 # carcasa del botón. Cuando haya cursos de verdad, se cambian solo estos 4 valores.
@@ -2763,13 +2801,14 @@ def calcular_areas_a_trabajar(areas):
     """Por código: áreas con nota baja, ordenadas de menor a mayor (siempre incluye al menos la más baja si hay notas)."""
     # v48: un área medida solo con datos poco fiables no se manda "a trabajar"
     con_nota = sorted([a for a in areas if a["puntaje"] is not None and a.get("fiabilidad") != "baja"], key=lambda a: a["puntaje"])
-    bajas = [a for a in con_nota if a["puntaje"] < UMBRAL_A_TRABAJAR]
+    umbral = _rubrica()["umbral_a_trabajar"]  # v61: lo puede ajustar el configurador maestro (m2)
+    bajas = [a for a in con_nota if a["puntaje"] < umbral]
     if not bajas and con_nota and con_nota[0]["puntaje"] < 4.5:
         bajas = [con_nota[0]]  # incluso con buena nota, señala la más débil si no es excelente
     salida = []
     for a in bajas:
         p = a["puntaje"]
-        nivel = "Prioridad alta" if p < 2.5 else "Por reforzar" if p < UMBRAL_A_TRABAJAR else "Afinar detalles"
+        nivel = "Prioridad alta" if p < 2.5 else "Por reforzar" if p < umbral else "Afinar detalles"
         salida.append({
             "nombre": a["nombre"], "puntaje": p, "nivel": nivel, "fuentes": a["fuentes"],
             "curso_url": CURSOS_POR_AREA.get(a["nombre"]),
@@ -2785,12 +2824,14 @@ def calcular_puntaje_global(areas):
     con_nota = [a for a in areas if a["puntaje"] is not None]
     if not con_nota:
         return None, None
-    total = sum(PESOS_GLOBAL.get(a["nombre"], 0.25) for a in con_nota)
-    nota = sum(a["puntaje"] * PESOS_GLOBAL.get(a["nombre"], 0.25) for a in con_nota) / total
+    r = _rubrica()  # v61: pesos y freno del configurador maestro (m2); por defecto, los de arriba
+    pesos, freno_coh, freno_margen = r["pesos"], r["freno_coherencia"], r["freno_margen"]
+    total = sum(pesos.get(a["nombre"], 0.25) for a in con_nota)
+    nota = sum(a["puntaje"] * pesos.get(a["nombre"], 0.25) for a in con_nota) / total
     coh = next((a["puntaje"] for a in con_nota if a["nombre"] == "Coherencia"), None)
     freno = None
-    if coh is not None and coh < FRENO_COHERENCIA and nota > coh + FRENO_MARGEN:
-        nota = coh + FRENO_MARGEN
+    if coh is not None and coh < freno_coh and nota > coh + freno_margen:
+        nota = coh + freno_margen
         freno = (f"La nota global se limitó a {nota:.1f}/5 porque lo que dijiste (Coherencia {coh:g}/5) no sostiene la entrevista: "
                  "en una crisis, verse o sonar bien no compensa un mensaje que falla.")
     return round(nota, 1), freno
@@ -2830,8 +2871,7 @@ automáticos sobre una misma práctica de entrevista de un vocero: contenido (lo
 que dijo), voz (cómo sonó) e imagen (cómo se vio). Tu trabajo es FUSIONARLOS en
 un solo informe coach, dirigido al vocero (háblale de "tú").
 
-La nota global pondera más la Coherencia (40 %) que la Empatía (25 %), el Tono de
-voz y la Expresión (17,5 % cada una), y se frena si el mensaje falla.
+<<PESOS>>
 Ya se calcularon las notas finales (areas_finales). NO las cambies, no las
 recalcules y no inventes otras. Las 4 áreas finales son: Expresión, Tono de voz,
 Coherencia y Empatía. Si un área tiene puntaje null es que esa fuente no tuvo
@@ -2905,7 +2945,7 @@ def informe_final(peticion: PeticionFinal):
     }
     bruto = llamar_ia(
         [
-            {"role": "system", "content": RUBRICA_FINAL},
+            {"role": "system", "content": RUBRICA_FINAL.replace("<<PESOS>>", texto_pesos())},
             {"role": "user", "content": json.dumps(entrada, ensure_ascii=False, indent=2)},
         ],
         temperature=0.4,
@@ -2946,7 +2986,7 @@ def informe_final(peticion: PeticionFinal):
 
 
 # v58: rutas de la base de datos (cuentas, escenarios, entrevistas, retención, borrados, panel)
-base_datos.configurar(TEMAS, VERSION, limitar)
+base_datos.configurar(TEMAS, VERSION, limitar, calcular_puntaje_global, calcular_areas_a_trabajar, _rubrica_por_defecto())
 app.include_router(base_datos.router)
 
 

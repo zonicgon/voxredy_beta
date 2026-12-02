@@ -62,7 +62,7 @@ def main():
 -- =====================================================================
 BEGIN;
 
-INSERT INTO client (id, name, retention_days, retention_mode) VALUES ({q(ID_CLIENTE)}, 'Organización demo', 30, 'full');
+INSERT INTO client (id, name, retention_days, retention_mode, invite_code) VALUES ({q(ID_CLIENTE)}, 'Organización demo', 30, 'full', 'VOXDEMO');
 """]
     for i, (slug, t) in enumerate(app.TEMAS.items()):
         partes.append(escenario(slug, t, i))
@@ -71,11 +71,13 @@ INSERT INTO client (id, name, retention_days, retention_mode) VALUES ({q(ID_CLIE
     carpeta = RAIZ / "base_de_datos"
     (carpeta / "datos_iniciales.sql").write_text(datos, encoding="utf-8")
     esquema = (carpeta / "esquema.sql").read_text(encoding="utf-8")
-    todo = ("-- VoxReady · CREAR TODO v2.1 (tablas + organización demo + escenarios de ejemplo)\n"
+    migracion = (carpeta / "migracion_v2_2.sql").read_text(encoding="utf-8")
+    migracion = migracion[:migracion.index("-- Comprobación")]  # la comprobación va al final
+    todo = ("-- VoxReady · CREAR TODO v2.2 (tablas + organización demo + escenarios de ejemplo)\n"
             "-- Pegar completo en el SQL Editor de Neon y presionar Run.\n"
-            "-- OJO: borra y vuelve a crear las tablas de VoxReady (sirve aunque ya hayas corrido la v2.0).\n\n"
-            + esquema + "\n" + datos +
-            "\n-- Comprobación: debe mostrar 11 tablas y "
+            "-- OJO: borra y vuelve a crear las tablas de VoxReady. Si ya tienes datos, usa migracion_v2_2.sql.\n\n"
+            + esquema + "\n" + migracion + "\n" + datos +
+            "\n-- Comprobación: debe mostrar 13 tablas y "
             f"{len(app.TEMAS)} escenarios con sus ítems\n"
             "SELECT (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE') AS tablas,\n"
             "       (SELECT count(*) FROM scenario) AS escenarios,\n"

@@ -10,6 +10,9 @@
 -- Se mantienen las decisiones de la v2.0: no se guarda audio ni video, notas de 0 a 5,
 -- aislamiento por client_id, purga diaria de lo vencido.
 --
+-- v2.2 (página v61): códigos de invitación, webhooks y ajustes del configurador maestro van en
+-- migracion_v2_2.sql, que se aplica DESPUÉS de este archivo (voxready_neon.sql ya los junta).
+--
 -- OJO: este script BORRA las tablas de VoxReady si ya existen (por ejemplo, si ya
 -- corriste la v2.0) y las crea de nuevo. Úsalo antes de conectar la página, cuando
 -- todavía no hay datos reales.
@@ -21,7 +24,7 @@ BEGIN;
 -- 0. Limpieza (para poder correrlo aunque ya exista la v2.0)
 -- ---------------------------------------------------------------------
 DROP VIEW  IF EXISTS v_user_area_progress;
-DROP TABLE IF EXISTS labeling_correction, labeling_case, area_score, report,
+DROP TABLE IF EXISTS webhook_delivery, platform_setting, labeling_correction, labeling_case, area_score, report,
                      password_reset, deletion_request, session,
                      scenario_item, scenario, app_user, client CASCADE;
 DROP FUNCTION IF EXISTS purge_expired_sessions();

@@ -1,11 +1,11 @@
 -- =====================================================================
--- VoxReady · Datos iniciales (generado desde app.py v57 con base_de_datos/generar_sql.py)
+-- VoxReady · Datos iniciales (generado desde app.py v61 con base_de_datos/generar_sql.py)
 -- Organización demo y los 3 escenarios de ejemplo (template_slug = slug).
 -- Los usuarios se crean desde la página (registro), no aquí: ninguna contraseña queda en un archivo.
 -- =====================================================================
 BEGIN;
 
-INSERT INTO client (id, name, retention_days, retention_mode) VALUES ('00000000-0000-4000-8000-000000000001', 'Organización demo', 30, 'full');
+INSERT INTO client (id, name, retention_days, retention_mode, invite_code) VALUES ('00000000-0000-4000-8000-000000000001', 'Organización demo', 30, 'full', 'VOXDEMO');
 
 -- Escenario: Derrame químico en tres comunidades
 WITH s AS (
